@@ -1,5 +1,8 @@
 // The admin's user list: /users shows every user with their role and status,
-// sorted by name, and GET /api/users serves it to admins only. The route
+// sorted by name, and GET /api/users serves it to admins only. The table
+// shows 10 rows per page and other tests add users, so a test searches for a
+// user before expecting their row. Sorting, filters and pagination are
+// covered in users-table.spec.ts. The route
 // guard and the sidebar link are covered in tests/auth/route-guards.spec.ts.
 import { UserRole, UserStatus } from '@helpdesk/shared';
 import { expect, test, type Page, type Route } from '@playwright/test';
@@ -9,11 +12,13 @@ import {
   SEED_AGENTS,
   banUser,
   createAgent,
+  createUser,
   signInViaApi,
 } from '../helpers/auth.ts';
 import {
   fetchUserList,
   openUsersPage,
+  searchUsers,
   userRow,
   userRows,
   usersTable,
@@ -59,36 +64,36 @@ test.describe('the user list', () => {
     await expect(page.getByText('All users')).toBeVisible();
 
     for (const { name, email, roleLabel } of seededUsers) {
+      await searchUsers(page, email);
       const row = userRow(page, email);
       await expect(row).toHaveCount(1);
       await expect(row.getByText(name, { exact: true })).toBeVisible();
       await expect(row.getByText(email, { exact: true })).toBeVisible();
       await expect(badge(page, email, roleLabel)).toHaveCount(1);
       await expect(badge(page, email, 'Active')).toHaveCount(1);
+      await expect(row.getByText('(you)')).toHaveCount(
+        email === ADMIN_USER.email ? 1 : 0,
+      );
     }
-
-    await expect(
-      userRow(page, ADMIN_USER.email).getByText('(you)'),
-    ).toBeVisible();
-    await expect(userRows(page).filter({ hasText: '(you)' })).toHaveCount(1);
   });
 
   test('lists users sorted by name', async ({ page }, testInfo) => {
-    // A throwaway user, so the list isn't only seeded users.
-    await createAgent(page.request, testInfo);
+    // Throwaway users created out of name order, narrowed down by a tag.
+    const tag = `sorted-${testInfo.retry}-${Date.now()}`;
+    const created = [];
+    for (const name of ['Charlie', 'Alpha', 'Bravo']) {
+      created.push(
+        await createUser(page.request, testInfo, { name: `${tag} ${name}` }),
+      );
+    }
+    const [charlie, alpha, bravo] = created;
     await openUsersPage(page);
+    await searchUsers(page, tag);
 
-    const byEmail = new Map(
-      (await fetchUserList(page.request)).map((user) => [
-        user.email,
-        user.name,
-      ]),
+    await expect(userRows(page)).toHaveCount(3);
+    expect(await visibleEmails(page)).toEqual(
+      [alpha, bravo, charlie].map((user) => user?.email),
     );
-    const emails = await visibleEmails(page);
-    for (const { email } of seededUsers) expect(emails).toContain(email);
-
-    const names = emails.map((email) => byEmail.get(email) ?? '');
-    expect(names).toEqual([...names].sort(compare));
   });
 
   test('shows a banned user as Deactivated and an unbanned one as Active', async ({
@@ -100,10 +105,12 @@ test.describe('the user list', () => {
 
     await openUsersPage(page);
 
+    await searchUsers(page, banned.email);
     await expect(badge(page, banned.email, 'Deactivated')).toHaveCount(1);
     await expect(badge(page, banned.email, 'Active')).toHaveCount(0);
     await expect(badge(page, banned.email, 'Agent')).toHaveCount(1);
 
+    await searchUsers(page, active.email);
     await expect(badge(page, active.email, 'Active')).toHaveCount(1);
     await expect(badge(page, active.email, 'Deactivated')).toHaveCount(0);
   });
@@ -115,6 +122,7 @@ test.describe('the user list', () => {
 
     const first = await createAgent(page.request, testInfo);
     await page.reload();
+    await searchUsers(page, first.email);
     await expect(userRow(page, first.email)).toBeVisible();
     await expect(badge(page, first.email, 'Active')).toHaveCount(1);
 
@@ -128,7 +136,9 @@ test.describe('the user list', () => {
     await nav.getByRole('link', { name: 'Users' }).click();
 
     await expect(page).toHaveURL(/\/users$/);
+    await searchUsers(page, second.email);
     await expect(userRow(page, second.email)).toBeVisible();
+    await searchUsers(page, first.email);
     await expect(userRow(page, first.email)).toBeVisible();
   });
 });
@@ -176,8 +186,9 @@ test.describe('when the user list cannot be loaded', () => {
     await alertOf(page).getByRole('button', { name: 'Try again' }).click();
 
     await expect(usersTable(page)).toBeVisible();
-    await expect(userRow(page, ADMIN_USER.email)).toBeVisible();
     await expect(alertOf(page)).toHaveCount(0);
+    await searchUsers(page, ADMIN_USER.email);
+    await expect(userRow(page, ADMIN_USER.email)).toBeVisible();
   });
 
   test('a 4xx shows the error after one request, without retries', async ({
@@ -264,6 +275,7 @@ test.describe('on a phone-sized screen', () => {
       ...seededUsers,
       { email: agent.email, roleLabel: 'Agent' },
     ]) {
+      await searchUsers(page, email);
       // Only the User and Status cells are shown...
       await expect(userRow(page, email).getByRole('cell')).toHaveCount(2);
       // ...with one role badge (in the User cell) and the status badge.
@@ -296,6 +308,7 @@ test.describe('on a desktop screen', () => {
       await expect(table.getByRole('columnheader', { name })).toBeVisible();
     }
     for (const { email, roleLabel } of seededUsers) {
+      await searchUsers(page, email);
       await expect(userRow(page, email).getByRole('cell')).toHaveCount(4);
       await expect(badge(page, email, roleLabel)).toHaveCount(1);
     }

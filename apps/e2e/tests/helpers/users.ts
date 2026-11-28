@@ -73,3 +73,54 @@ export async function openUsersPage(page: Page): Promise<void> {
   ).toBeVisible();
   await expect(usersTable(page)).toBeVisible();
 }
+
+/** The columns of the users table, by their header label. */
+export type UserColumn = 'User' | 'Role' | 'Status' | 'Added';
+
+export function columnHeader(page: Page, column: UserColumn) {
+  return usersTable(page).getByRole('columnheader', { name: column });
+}
+
+/** The header button that sorts a column (named with the column label). */
+export function sortButton(page: Page, column: UserColumn) {
+  return columnHeader(page, column).getByRole('button', {
+    name: column,
+    exact: true,
+  });
+}
+
+/** The funnel button in a column header (`data-active` while filtered). */
+export function filterButton(page: Page, column: UserColumn) {
+  return columnHeader(page, column).getByRole('button', {
+    name: `Filter by ${column}`,
+  });
+}
+
+/** The popover the funnel button opens. */
+export function filterPanel(page: Page, column: UserColumn) {
+  return page.getByRole('dialog', { name: `Filter by ${column}` });
+}
+
+/** Opens a column's filter popover and returns it. */
+export async function openFilter(page: Page, column: UserColumn) {
+  await filterButton(page, column).click();
+  const panel = filterPanel(page, column);
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/**
+ * Searches the User column (name or email) for `text` and applies it. The
+ * table shows 10 rows per page sorted by name, so search for a user before
+ * expecting their row to be visible.
+ */
+export async function searchUsers(page: Page, text: string): Promise<void> {
+  const panel = await openFilter(page, 'User');
+  await panel.getByRole('searchbox', { name: 'Name or email' }).fill(text);
+  await panel.getByRole('button', { name: 'Apply' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(filterButton(page, 'User')).toHaveAttribute(
+    'data-active',
+    'true',
+  );
+}
