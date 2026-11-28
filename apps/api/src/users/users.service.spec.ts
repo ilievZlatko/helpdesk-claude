@@ -1,4 +1,9 @@
 import { UserRole, UserStatus } from '@helpdesk/shared';
+import type { AuthService } from '@thallesp/nestjs-better-auth';
+import { APIError } from 'better-auth/api';
+import { ConflictException } from '@nestjs/common';
+import type { Auth } from '../auth/auth.js';
+import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService, userStatus } from './users.service.js';
 
@@ -32,9 +37,10 @@ describe('userStatus', () => {
 
 describe('UsersService.list', () => {
   const findMany = vi.fn();
-  const service = new UsersService({
-    user: { findMany },
-  } as unknown as PrismaService);
+  const service = new UsersService(
+    { user: { findMany } } as unknown as PrismaService,
+    {} as AuthService<Auth>,
+  );
 
   beforeEach(() => findMany.mockReset());
 
@@ -83,5 +89,86 @@ describe('UsersService.list', () => {
         createdAt: '2026-01-02T03:04:05.000Z',
       },
     ]);
+  });
+});
+
+describe('UsersService.create', () => {
+  const createUser = vi.fn();
+  const findUniqueOrThrow = vi.fn();
+  const service = new UsersService(
+    { user: { findUniqueOrThrow } } as unknown as PrismaService,
+    { api: { createUser } } as unknown as AuthService<Auth>,
+  );
+  const input = {
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+    password: 'correct-horse',
+  };
+
+  beforeEach(() => {
+    createUser.mockReset();
+    findUniqueOrThrow.mockReset();
+  });
+
+  it('creates an agent through better-auth and returns it as a list item', async () => {
+    const createdAt = new Date('2026-11-28T12:00:00.000Z');
+    createUser.mockResolvedValue({ user: { id: 'u_ada' } });
+    findUniqueOrThrow.mockResolvedValue({
+      id: 'u_ada',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: UserRole.Agent,
+      image: null,
+      banned: false,
+      banExpires: null,
+      createdAt,
+    });
+
+    await expect(service.create(input, now)).resolves.toEqual({
+      id: 'u_ada',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: UserRole.Agent,
+      image: null,
+      status: UserStatus.Active,
+      createdAt: createdAt.toISOString(),
+    });
+    // No headers: a server-side call, already authorized by the controller.
+    expect(createUser).toHaveBeenCalledWith({
+      body: { ...input, role: UserRole.Agent },
+    });
+    expect(findUniqueOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'u_ada' } }),
+    );
+  });
+
+  it('throws ConflictException when better-auth reports the email is taken', async () => {
+    createUser.mockRejectedValue(
+      APIError.from('BAD_REQUEST', {
+        code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
+        message: 'User already exists. Use another email.',
+      }),
+    );
+    await expect(service.create(input)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('throws ConflictException on a unique-constraint race', async () => {
+    createUser.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(service.create(input)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('rethrows other errors', async () => {
+    const error = new Error('database down');
+    createUser.mockRejectedValue(error);
+    await expect(service.create(input)).rejects.toBe(error);
   });
 });

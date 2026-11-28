@@ -80,25 +80,46 @@ export async function submitLoginForm(
 
 export type TestUser = Credentials & { id: string; name: string };
 
+export type CreateUserOptions = {
+  /** Defaults to "Throwaway Agent". */
+  name?: string;
+  /** Start of the (unique) email, e.g. "agent" gives agent-…@example.com. */
+  emailPrefix?: string;
+  /** Defaults to an agent. */
+  role?: 'agent' | 'admin';
+};
+
 /**
- * Creates a throwaway agent through the admin API. `adminRequest` must be
- * signed in as an admin (use the `request` fixture, so the admin's cookie
- * stays out of the page).
+ * Creates a throwaway user (an agent unless `role` says otherwise) through
+ * the admin API. `adminRequest` must be signed in as an admin (use the
+ * `request` fixture, so the admin's cookie stays out of the page).
  */
-export async function createAgent(
+export async function createUser(
   adminRequest: APIRequestContext,
   testInfo: TestInfo,
+  {
+    name = 'Throwaway Agent',
+    emailPrefix = 'agent',
+    role = 'agent',
+  }: CreateUserOptions = {},
 ): Promise<TestUser> {
-  const email = uniqueEmail(testInfo, 'agent');
+  const email = uniqueEmail(testInfo, emailPrefix);
   const password = `pw-${randomUUID()}`;
-  const name = 'Throwaway Agent';
   const response = await adminRequest.post('/api/auth/admin/create-user', {
-    data: { email, password, name, role: 'agent' },
+    data: { email, password, name, role },
     headers: ORIGIN_HEADER,
   });
   expect(response.status(), `create user ${email}`).toBe(200);
   const { user } = (await response.json()) as { user: { id: string } };
   return { id: user.id, email, password, name };
+}
+
+/** Creates a throwaway agent named "Throwaway Agent" (see `createUser`). */
+export async function createAgent(
+  adminRequest: APIRequestContext,
+  testInfo: TestInfo,
+): Promise<TestUser> {
+  return createUser(adminRequest, testInfo);
 }
 
 /** Looks up users by exact email through the admin API (`adminRequest` must be an admin). */

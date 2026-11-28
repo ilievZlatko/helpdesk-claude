@@ -37,6 +37,20 @@ type Schema<T> = {
   ): { success: true; data: T } | { success: false; error: unknown };
 };
 
+/** Turns axios's rejection for a non-2xx response into an `HttpError`. */
+function toHttpError(url: string, error: unknown): unknown {
+  if (axios.isAxiosError(error) && error.response) {
+    return new HttpError(url, error.response.status);
+  }
+  return error;
+}
+
+function parseBody<T>(url: string, data: unknown, schema: Schema<T>): T {
+  const result = schema.safeParse(data);
+  if (!result.success) throw new InvalidResponseError(url, result.error);
+  return result.data;
+}
+
 /**
  * GETs `url` and validates the JSON body with `schema`. Throws `HttpError` for
  * a non-2xx status and `InvalidResponseError` for a body that doesn't match.
@@ -47,14 +61,27 @@ export async function getJson<T>(url: string, schema: Schema<T>): Promise<T> {
   try {
     ({ data } = await apiClient.get<unknown>(url));
   } catch (error) {
-    if (axios.isAxiosError(error) && error.response) {
-      throw new HttpError(url, error.response.status);
-    }
-    throw error;
+    throw toHttpError(url, error);
   }
-  const result = schema.safeParse(data);
-  if (!result.success) throw new InvalidResponseError(url, result.error);
-  return result.data;
+  return parseBody(url, data, schema);
+}
+
+/**
+ * POSTs `body` as JSON to `url` and validates the response with `schema`.
+ * Fails the same ways as `getJson`.
+ */
+export async function postJson<T>(
+  url: string,
+  body: unknown,
+  schema: Schema<T>,
+): Promise<T> {
+  let data: unknown;
+  try {
+    ({ data } = await apiClient.post<unknown>(url, body));
+  } catch (error) {
+    throw toHttpError(url, error);
+  }
+  return parseBody(url, data, schema);
 }
 
 export function fetchHealth(): Promise<HealthResponse> {

@@ -1,6 +1,7 @@
 import {
   UserRole,
   UserStatus,
+  createUserSchema,
   currentUserSchema,
   userListResponseSchema,
   userRoleSchema,
@@ -72,5 +73,58 @@ describe('userListResponseSchema', () => {
       userListResponseSchema.safeParse({ users: [{ ...user, ...change }] })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('createUserSchema', () => {
+  const input = {
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+    password: 'correct-horse',
+  };
+
+  it('accepts a valid new user', () => {
+    expect(createUserSchema.parse(input)).toEqual(input);
+  });
+
+  it('trims the name and email and lowercases the email', () => {
+    expect(
+      createUserSchema.parse({
+        ...input,
+        name: '  Ada Lovelace ',
+        email: ' Ada@Example.COM ',
+      }),
+    ).toMatchObject({ name: 'Ada Lovelace', email: 'ada@example.com' });
+  });
+
+  it('requires a name of at least 3 characters (after trimming)', () => {
+    expect(createUserSchema.safeParse({ ...input, name: 'Al' }).success).toBe(
+      false,
+    );
+    expect(
+      createUserSchema.safeParse({ ...input, name: '  Al  ' }).success,
+    ).toBe(false);
+    expect(createUserSchema.safeParse({ ...input, name: 'Ali' }).success).toBe(
+      true,
+    );
+  });
+
+  it('requires a valid email', () => {
+    expect(
+      createUserSchema.safeParse({ ...input, email: 'not-an-email' }).success,
+    ).toBe(false);
+  });
+
+  it('requires a password of 8 to 128 characters', () => {
+    const withPassword = (password: string) =>
+      createUserSchema.safeParse({ ...input, password }).success;
+    expect(withPassword('1234567')).toBe(false);
+    expect(withPassword('12345678')).toBe(true);
+    expect(withPassword('x'.repeat(128))).toBe(true);
+    expect(withPassword('x'.repeat(129))).toBe(false);
+  });
+
+  it('rejects missing fields', () => {
+    expect(createUserSchema.safeParse({}).success).toBe(false);
   });
 });

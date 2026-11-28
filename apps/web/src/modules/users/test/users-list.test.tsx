@@ -70,7 +70,7 @@ describe('UsersList', () => {
     expect(within(liamRow!).getByText('Deactivated')).toBeInTheDocument();
   });
 
-  it('keeps the order the API returns', async () => {
+  it('sorts by name by default, whatever order the API returns', async () => {
     mockUsers([liam, admin]);
     renderList();
 
@@ -78,8 +78,8 @@ describe('UsersList', () => {
     expect(
       rows.map((row) => within(row).getAllByRole('cell')[0]!.textContent),
     ).toEqual([
-      expect.stringContaining('Liam Chen'),
       expect.stringContaining('Helpdesk Admin'),
+      expect.stringContaining('Liam Chen'),
     ]);
   });
 

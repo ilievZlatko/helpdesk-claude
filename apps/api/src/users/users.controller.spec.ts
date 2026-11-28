@@ -12,7 +12,10 @@ import { UsersService } from './users.service.js';
 
 describe('UsersController', () => {
   let controller: UsersController;
-  const users = { list: vi.fn<() => Promise<UserListItem[]>>() };
+  const users = {
+    list: vi.fn<() => Promise<UserListItem[]>>(),
+    create: vi.fn<() => Promise<UserListItem>>(),
+  };
 
   const session = (user: Record<string, unknown>) =>
     ({
@@ -83,6 +86,29 @@ describe('UsersController', () => {
         { ...maya, role: 'user' } as unknown as UserListItem,
       ]);
       await expect(controller.list()).rejects.toThrow();
+    });
+  });
+
+  describe('create', () => {
+    const ada: UserListItem = {
+      id: 'u_ada',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: UserRole.Agent,
+      status: UserStatus.Active,
+      image: null,
+      createdAt: '2026-11-28T10:00:00.000Z',
+    };
+    const body = {
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      password: 'correct-horse',
+    };
+
+    it('creates the user through the service', async () => {
+      users.create.mockResolvedValue(ada);
+      await expect(controller.create(body)).resolves.toEqual({ user: ada });
+      expect(users.create).toHaveBeenCalledWith(body);
     });
   });
 });
