@@ -103,7 +103,10 @@ describe('UsersList', () => {
     mockUsers([admin]);
     renderList();
 
-    expect(screen.getByLabelText('Loading users')).toBeInTheDocument();
+    const loading = screen.getByRole('status', { name: 'Loading users' });
+    expect(loading).toHaveAttribute('aria-busy', 'true');
+    // The placeholder table is hidden from assistive tech.
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await screen.findByRole('table');
     expect(screen.queryByLabelText('Loading users')).not.toBeInTheDocument();
   });
