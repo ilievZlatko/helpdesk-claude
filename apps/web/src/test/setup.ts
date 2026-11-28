@@ -44,3 +44,11 @@ afterEach(() => {
   document.documentElement.classList.remove('dark');
   document.documentElement.style.colorScheme = '';
 });
+
+/**
+ * jsdom lacks the pointer-capture and scrolling APIs Radix Select calls when
+ * it opens; no-ops are enough for tests.
+ */
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.releasePointerCapture ??= () => {};
+Element.prototype.scrollIntoView ??= () => {};

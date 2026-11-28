@@ -2,6 +2,7 @@ import { UserRole, UserStatus } from '@helpdesk/shared';
 import { Badge } from '@/components/ui/badge';
 import { roleLabel } from '@/modules/auth/user-display';
 import { cn } from '@/lib/utils';
+import { statusLabels } from './user-labels';
 
 export function RoleBadge({ role }: { role: UserRole }) {
   return (
@@ -17,11 +18,6 @@ export function RoleBadge({ role }: { role: UserRole }) {
     </Badge>
   );
 }
-
-const statusLabels: Record<UserStatus, string> = {
-  [UserStatus.Active]: 'Active',
-  [UserStatus.Deactivated]: 'Deactivated',
-};
 
 export function StatusBadge({ status }: { status: UserStatus }) {
   const active = status === UserStatus.Active;
