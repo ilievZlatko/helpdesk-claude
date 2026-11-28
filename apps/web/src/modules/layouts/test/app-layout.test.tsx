@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ThemeProvider } from '@/modules/theme/theme-provider';
+import { renderWithQuery } from '@/test/render-with-query';
 import { AppLayout } from '../app-layout';
 
 const auth = vi.hoisted(() => ({ role: 'agent', signOut: vi.fn() }));
@@ -30,19 +30,17 @@ beforeEach(() => {
 });
 
 function renderLayout(path = '/') {
-  render(
+  renderWithQuery(
     <ThemeProvider>
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route element={<AppLayout />}>
-              <Route index element={<p>Home page</p>} />
-              <Route path="users" element={<p>Users page</p>} />
-            </Route>
-            <Route path="/login" element={<p>Login page</p>} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<p>Home page</p>} />
+            <Route path="users" element={<p>Users page</p>} />
+          </Route>
+          <Route path="/login" element={<p>Login page</p>} />
+        </Routes>
+      </MemoryRouter>
     </ThemeProvider>,
   );
   return userEvent.setup();

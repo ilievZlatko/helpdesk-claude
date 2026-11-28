@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { renderWithQuery } from '@/test/render-with-query';
 import { UserMenu } from '../user-menu';
 
 const auth = vi.hoisted(() => ({ signOut: vi.fn(), role: 'admin' }));
@@ -29,20 +29,17 @@ beforeEach(() => {
 });
 
 function renderMenu() {
-  const queryClient = new QueryClient();
-  const clear = vi.spyOn(queryClient, 'clear');
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route path="/" element={<UserMenu />} />
-          <Route path="/account" element={<p>Account page</p>} />
-          <Route path="/settings" element={<p>Settings page</p>} />
-          <Route path="/login" element={<p>Login page</p>} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+  const { queryClient } = renderWithQuery(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<UserMenu />} />
+        <Route path="/account" element={<p>Account page</p>} />
+        <Route path="/settings" element={<p>Settings page</p>} />
+        <Route path="/login" element={<p>Login page</p>} />
+      </Routes>
+    </MemoryRouter>,
   );
+  const clear = vi.spyOn(queryClient, 'clear');
   return { user: userEvent.setup(), clear };
 }
 
