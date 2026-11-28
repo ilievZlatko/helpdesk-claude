@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import App from './App';
 import { ThemeProvider } from '@/modules/theme/theme-provider';
 import { apiErrorResponse, apiResponse, mockApiGet } from '@/test/api-mocks';
+import { renderWithQuery } from '@/test/render-with-query';
 
 type FakeSession = {
   user: { name: string; email: string; role: string; image: string | null };
@@ -40,16 +40,11 @@ const maya: FakeSession = {
 };
 
 function renderApp(path = '/') {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
+  return renderWithQuery(
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
-      </QueryClientProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
     </ThemeProvider>,
   );
 }

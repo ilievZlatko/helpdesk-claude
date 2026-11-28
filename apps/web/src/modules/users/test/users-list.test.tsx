@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UserRole, UserStatus, type UserListItem } from '@helpdesk/shared';
 import { apiErrorResponse, apiResponse, mockApiGet } from '@/test/api-mocks';
+import { renderWithQuery } from '@/test/render-with-query';
 import { UsersList } from '../users-list';
 
 const admin: UserListItem = {
@@ -29,14 +29,7 @@ function mockUsers(users: unknown[]) {
 }
 
 function renderList(currentUserId?: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <UsersList currentUserId={currentUserId} />
-    </QueryClientProvider>,
-  );
+  renderWithQuery(<UsersList currentUserId={currentUserId} />);
 }
 
 /** The table's body rows (the header row is left out). */
@@ -103,7 +96,10 @@ describe('UsersList', () => {
     mockUsers([admin]);
     renderList();
 
-    expect(screen.getByLabelText('Loading users')).toBeInTheDocument();
+    const loading = screen.getByRole('status', { name: 'Loading users' });
+    expect(loading).toHaveAttribute('aria-busy', 'true');
+    // The placeholder table is hidden from assistive tech.
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await screen.findByRole('table');
     expect(screen.queryByLabelText('Loading users')).not.toBeInTheDocument();
   });

@@ -69,18 +69,7 @@ function UsersTable({
     // tablets add Role; desktops add Added. Leaves room for a narrow actions
     // column (a "⋯" menu, w-12) at the end.
     <Table className="table-fixed">
-      <TableHeader>
-        <TableRow>
-          <TableHead>User</TableHead>
-          <TableHead className="hidden sm:table-cell sm:w-[16%] lg:w-[15%]">
-            Role
-          </TableHead>
-          <TableHead className="w-32 sm:w-[26%] lg:w-[18%]">Status</TableHead>
-          <TableHead className="hidden lg:table-cell lg:w-[17%]">
-            Added
-          </TableHead>
-        </TableRow>
-      </TableHeader>
+      <UsersTableHeader />
       <TableBody>
         {users.map((user) => (
           <TableRow key={user.id}>
@@ -124,20 +113,67 @@ function UsersTable({
   );
 }
 
+/** Column headings and widths, shared by the table and its skeleton. */
+function UsersTableHeader() {
+  return (
+    <TableHeader>
+      <TableRow>
+        <TableHead>User</TableHead>
+        <TableHead className="hidden sm:table-cell sm:w-[16%] lg:w-[15%]">
+          Role
+        </TableHead>
+        <TableHead className="w-32 sm:w-[26%] lg:w-[18%]">Status</TableHead>
+        <TableHead className="hidden lg:table-cell lg:w-[17%]">Added</TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+/** Placeholder widths per row, so the rows don't all look the same. */
+const skeletonRows = [
+  { name: 'w-32', email: 'w-48' },
+  { name: 'w-24', email: 'w-40' },
+  { name: 'w-36', email: 'w-52' },
+  { name: 'w-28', email: 'w-44' },
+  { name: 'w-32', email: 'w-36' },
+];
+
+/**
+ * The table's shape while users load: the real header and columns with
+ * placeholder cells, so nothing shifts when the data arrives. The table itself
+ * is hidden from assistive tech; the wrapper announces the loading state.
+ */
 function UsersTableSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading users" className="space-y-3">
-      {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <Skeleton className="size-8 rounded-full" />
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-3 w-56" />
-          </div>
-          <Skeleton className="h-5 w-14" />
-          <Skeleton className="h-5 w-16" />
-        </div>
-      ))}
+    <div role="status" aria-busy="true" aria-label="Loading users">
+      <Table className="table-fixed" aria-hidden>
+        <UsersTableHeader />
+        <TableBody>
+          {skeletonRows.map((row, i) => (
+            <TableRow key={i} className="hover:bg-transparent">
+              <TableCell>
+                <div className="flex items-center gap-3">
+                  <Skeleton className="size-8 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Skeleton className={`h-4 max-w-full ${row.name}`} />
+                    <Skeleton className={`h-3.5 max-w-full ${row.email}`} />
+                    <Skeleton className="mt-1 h-5 w-14 rounded-full sm:hidden" />
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell className="hidden sm:table-cell">
+                <Skeleton className="h-5 w-14 rounded-full" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </TableCell>
+              <TableCell className="hidden lg:table-cell">
+                <Skeleton className="h-4 w-24" />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }
