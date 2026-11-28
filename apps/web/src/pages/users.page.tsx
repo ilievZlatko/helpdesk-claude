@@ -1,11 +1,13 @@
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
 import { authClient } from '@/modules/auth/auth-client';
+import { CreateUserDialog } from '@/modules/users/create-user-dialog';
 import { UsersList } from '@/modules/users/users-list';
 import { PageHeader } from '@/modules/layouts/page-header';
 
@@ -25,6 +27,9 @@ export function UsersPage() {
           <CardDescription>
             Admins manage users; agents work on tickets.
           </CardDescription>
+          <CardAction>
+            <CreateUserDialog />
+          </CardAction>
         </CardHeader>
         <CardContent>
           <UsersList currentUserId={session?.user.id} />

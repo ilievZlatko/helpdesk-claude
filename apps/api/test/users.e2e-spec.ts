@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   UserRole,
   UserStatus,
+  createUserResponseSchema,
   currentUserSchema,
   userListResponseSchema,
 } from '@helpdesk/shared';
@@ -20,6 +22,14 @@ const admin = inject('adminUser');
 describe('Users (e2e)', () => {
   let app: INestApplication<App>;
   const sessions = new CreatedSessions();
+  /** Emails of users the POST tests create, deleted afterwards. */
+  const createdEmails: string[] = [];
+
+  function newUser() {
+    const email = `e2e-create-${randomUUID()}@example.com`;
+    createdEmails.push(email);
+    return { name: 'Ada Lovelace', email, password: 'correct-horse' };
+  }
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -33,7 +43,10 @@ describe('Users (e2e)', () => {
 
   afterAll(async () => {
     // Remove only the sessions these tests created.
-    await sessions.deleteAll(app.get(PrismaService));
+    const prisma = app.get(PrismaService);
+    await sessions.deleteAll(prisma);
+    // Cascades to their accounts and sessions.
+    await prisma.user.deleteMany({ where: { email: { in: createdEmails } } });
     await app.close();
   });
 
@@ -127,6 +140,65 @@ describe('Users (e2e)', () => {
       expect(Object.keys(res.body.users[0]).sort()).toEqual(
         ['createdAt', 'email', 'id', 'image', 'name', 'role', 'status'].sort(),
       );
+    });
+  });
+
+  describe('POST /api/users', () => {
+    it('returns 401 without a session', async () => {
+      await request(app.getHttpServer())
+        .post('/api/users')
+        .send(newUser())
+        .expect(401);
+    });
+
+    it('returns 403 for an agent', async () => {
+      const user = newUser();
+      await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Cookie', await signIn(agent.email, agent.password))
+        .send(user)
+        .expect(403);
+      const count = await app
+        .get(PrismaService)
+        .user.count({ where: { email: user.email } });
+      expect(count).toBe(0);
+    });
+
+    it.each([
+      ['a short name', { name: 'Al' }],
+      ['an invalid email', { email: 'not-an-email' }],
+      ['a short password', { password: '1234567' }],
+    ])('returns 400 for %s', async (_, override) => {
+      await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Cookie', await signIn(admin.email, admin.password))
+        .send({ ...newUser(), ...override })
+        .expect(400);
+    });
+
+    it('creates an agent who can then sign in', async () => {
+      const user = newUser();
+      const res = await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Cookie', await signIn(admin.email, admin.password))
+        .send({ ...user, email: user.email.toUpperCase() })
+        .expect(201);
+
+      expect(createUserResponseSchema.parse(res.body).user).toMatchObject({
+        name: user.name,
+        email: user.email,
+        role: UserRole.Agent,
+        status: UserStatus.Active,
+      });
+      await signIn(user.email, user.password);
+    });
+
+    it('returns 409 when the email is taken', async () => {
+      await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Cookie', await signIn(admin.email, admin.password))
+        .send({ ...newUser(), email: agent.email })
+        .expect(409);
     });
   });
 });

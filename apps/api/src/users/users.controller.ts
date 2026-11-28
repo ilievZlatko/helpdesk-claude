@@ -1,8 +1,21 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Post,
+  StandardSchemaValidationPipe,
+} from '@nestjs/common';
 import {
   UserRole,
+  createUserResponseSchema,
+  createUserSchema,
   currentUserSchema,
   userListResponseSchema,
+  type CreateUserInput,
+  type CreateUserResponse,
   type CurrentUser,
   type UserListResponse,
 } from '@helpdesk/shared';
@@ -19,6 +32,25 @@ export class UsersController {
   @Roles([UserRole.Admin])
   async list(): Promise<UserListResponse> {
     return userListResponseSchema.parse({ users: await this.users.list() });
+  }
+
+  /**
+   * Creates an agent with an initial password. Admins only; 400 for an
+   * invalid body, 409 when the email is taken.
+   */
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @Roles([UserRole.Admin])
+  async create(
+    @Body({
+      schema: createUserSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    body: CreateUserInput,
+  ): Promise<CreateUserResponse> {
+    return createUserResponseSchema.parse({
+      user: await this.users.create(body),
+    });
   }
 
   /**

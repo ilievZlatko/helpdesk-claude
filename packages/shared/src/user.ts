@@ -60,3 +60,45 @@ export const userListResponseSchema = z.object({
 });
 
 export type UserListResponse = z.infer<typeof userListResponseSchema>;
+
+/** Shortest name and password the admin can give a new user. */
+export const USER_NAME_MIN_LENGTH = 3;
+export const PASSWORD_MIN_LENGTH = 8;
+/** better-auth's default `maxPasswordLength`. */
+export const PASSWORD_MAX_LENGTH = 128;
+
+/**
+ * Body of `POST /api/users` (admin only): a new agent with an initial
+ * password. Used by the API to validate the request and by the web form.
+ */
+export const createUserSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(USER_NAME_MIN_LENGTH, {
+      error: `Name must be at least ${USER_NAME_MIN_LENGTH} characters`,
+    })
+    .max(100, { error: 'Name must be at most 100 characters' }),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email({ error: 'Enter a valid email address' })),
+  password: z
+    .string()
+    .min(PASSWORD_MIN_LENGTH, {
+      error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+    })
+    .max(PASSWORD_MAX_LENGTH, {
+      error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters`,
+    }),
+});
+
+/** What the form holds (before trimming). */
+export type CreateUserFormValues = z.input<typeof createUserSchema>;
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+/** Response of `POST /api/users`: the new user, as the list shows it. */
+export const createUserResponseSchema = z.object({ user: userListItemSchema });
+
+export type CreateUserResponse = z.infer<typeof createUserResponseSchema>;
