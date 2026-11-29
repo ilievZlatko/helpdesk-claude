@@ -35,6 +35,7 @@ pnpm build
 pnpm lint         # oxlint
 pnpm typecheck
 pnpm test         # Vitest, all packages
+pnpm test:coverage # Vitest with coverage; fails below 80% (lines/statements/functions/branches) in any package
 pnpm format       # Prettier
 pnpm db:up        # Postgres in Docker (docker-compose.yml), host port 5433
 pnpm db:migrate   # prisma migrate dev (create + apply a migration)
@@ -45,7 +46,7 @@ pnpm --filter @helpdesk/api test:e2e   # needs Postgres running
 pnpm e2e          # Playwright (apps/e2e): builds, resets helpdesk_test, runs; needs Postgres + `pnpm --filter @helpdesk/e2e install-browsers` once
 ```
 
-Before calling a task done, run `pnpm lint && pnpm typecheck && pnpm test` (and `pnpm build` for config or dependency changes).
+Before calling a task done, run `pnpm lint && pnpm typecheck && pnpm test:coverage` (and `pnpm build` for config or dependency changes). CI requires every job in `.github/workflows/ci.yml` to pass before a PR can merge into `main` (branch protection); renaming a job means updating that rule.
 
 ## Conventions
 

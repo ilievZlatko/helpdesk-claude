@@ -1,4 +1,4 @@
-import { DEV_DEFAULT_PASSWORDS, envSchema } from './env.js';
+import { DEV_DEFAULT_PASSWORDS, envSchema, validateEnv } from './env.js';
 
 /** A valid local-development environment. */
 const dev = {
@@ -116,5 +116,29 @@ describe('envSchema', () => {
       envSchema.parse({ ...dev, CLIENT_IP_HEADER: ' CF-Connecting-IP ' })
         .CLIENT_IP_HEADER,
     ).toBe('cf-connecting-ip');
+  });
+});
+
+describe('validateEnv', () => {
+  it('returns the parsed environment, with defaults applied', () => {
+    const env = validateEnv(dev);
+    expect(env.PORT).toBe(3000);
+    expect(env.WEB_ORIGIN).toBe('http://localhost:5173');
+  });
+
+  it('throws an error naming every invalid variable', () => {
+    expect(() =>
+      validateEnv({
+        ...dev,
+        DATABASE_URL: 'nope',
+        BETTER_AUTH_SECRET: 'short',
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /^Invalid environment variables:[\s\S]*DATABASE_URL[\s\S]*BETTER_AUTH_SECRET/,
+        ),
+      }),
+    );
   });
 });

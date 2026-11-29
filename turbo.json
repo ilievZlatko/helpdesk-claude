@@ -27,6 +27,9 @@
       "passThroughEnv": ["E2E_*", "CI"]
     },
     "test": {
+      "dependsOn": ["^build", "db:generate"]
+    },
+    "test:coverage": {
       "dependsOn": ["^build", "db:generate"],
       "outputs": ["coverage/**"]
     }
