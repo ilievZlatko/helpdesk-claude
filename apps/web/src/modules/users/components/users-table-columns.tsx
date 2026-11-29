@@ -15,6 +15,8 @@ import {
   tableFeatures,
   type FilterFn,
 } from '@tanstack/react-table';
+import { PencilSimpleIcon } from '@phosphor-icons/react';
+import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/modules/auth/user-avatar';
 import { RoleBadge, StatusBadge } from './user-badges';
 
@@ -43,7 +45,7 @@ nameOrEmailFilter.autoRemove = (value) => !String(value ?? '').trim();
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** "Added" presets: users created within the last N days. */
+/** "Created" presets: users created within the last N days. */
 export const ADDED_WITHIN_OPTIONS = [
   { days: 7, label: 'Past 7 days' },
   { days: 30, label: 'Past 30 days' },
@@ -59,11 +61,16 @@ const helper = createColumnHelper<typeof features, UserListItem>();
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 
 /**
- * The columns. `currentUserId` marks the signed-in user's row, so the columns
- * are rebuilt only when it changes.
+ * The columns. `currentUserId` marks the signed-in user's row; with `onEdit`
+ * each row ends with an edit (pencil) button, passed to `onEdit` as the
+ * `trigger` so focus can return to it. The columns are rebuilt only
+ * when either changes.
  */
-export function userColumns(currentUserId: string | undefined) {
-  return helper.columns([
+export function userColumns(
+  currentUserId: string | undefined,
+  onEdit?: (user: UserListItem, trigger: HTMLElement) => void,
+) {
+  const columns = helper.columns([
     helper.accessor('name', {
       header: 'User',
       sortFn: 'alphanumeric',
@@ -105,7 +112,7 @@ export function userColumns(currentUserId: string | undefined) {
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
     }),
     helper.accessor('createdAt', {
-      header: 'Added',
+      header: 'Created',
       // ISO 8601 strings sort chronologically; newest first on first click.
       sortFn: 'basic',
       sortDescFirst: true,
@@ -117,16 +124,37 @@ export function userColumns(currentUserId: string | undefined) {
       ),
     }),
   ]);
+  if (!onEdit) return columns;
+  return [
+    ...columns,
+    helper.display({
+      id: 'actions',
+      cell: ({ row }) => (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Edit ${row.original.name}`}
+          title="Edit"
+          onClick={(event) => onEdit(row.original, event.currentTarget)}
+        >
+          <PencilSimpleIcon aria-hidden />
+        </Button>
+      ),
+    }),
+  ];
 }
 
-export type UserColumnId = 'name' | 'role' | 'status' | 'createdAt';
+/** The data columns, which sort and filter. */
+export type UserDataColumnId = 'name' | 'role' | 'status' | 'createdAt';
+/** Every column, including the edit button's. */
+export type UserColumnId = UserDataColumnId | 'actions';
 
 /**
  * Widths and breakpoints per column, shared by the table and its skeleton.
- * Fixed layout: Role, Status and Added get set shares of the width and User
+ * Fixed layout: Role, Status, Created and Actions get set shares of the width and User
  * takes the rest, truncating long names and emails, so nothing overflows.
  * Phones show User and Status (with the role under the email); tablets add
- * Role; desktops add Added.
+ * Role; desktops add Created.
  */
 export const userColumnClasses: Record<
   UserColumnId,
@@ -142,13 +170,15 @@ export const userColumnClasses: Record<
     head: 'hidden lg:table-cell lg:w-[17%]',
     cell: 'hidden text-muted-foreground lg:table-cell',
   },
+  actions: { head: 'w-20 text-right', cell: 'text-right' },
 };
 
 export const userColumnLabels: Record<UserColumnId, string> = {
   name: 'User',
   role: 'Role',
   status: 'Status',
-  createdAt: 'Added',
+  createdAt: 'Created',
+  actions: 'Actions',
 };
 
 export const initialState = {

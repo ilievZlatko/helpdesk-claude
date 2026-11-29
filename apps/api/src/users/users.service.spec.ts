@@ -1,7 +1,7 @@
 import { UserRole, UserStatus } from '@helpdesk/shared';
 import type { AuthService } from '@thallesp/nestjs-better-auth';
 import { APIError } from 'better-auth/api';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Auth } from '../auth/auth.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -170,5 +170,134 @@ describe('UsersService.create', () => {
     const error = new Error('database down');
     createUser.mockRejectedValue(error);
     await expect(service.create(input)).rejects.toBe(error);
+  });
+});
+
+describe('UsersService.update', () => {
+  const userUpdate = vi.fn();
+  const accountUpdateMany = vi.fn();
+  const accountCreate = vi.fn();
+  const tx = {
+    user: { update: userUpdate },
+    account: { updateMany: accountUpdateMany, create: accountCreate },
+  };
+  const $transaction = vi.fn((run: (client: typeof tx) => unknown) => run(tx));
+  const hash = vi.fn(async (password: string) => `hashed:${password}`);
+  const service = new UsersService(
+    { $transaction } as unknown as PrismaService,
+    {
+      instance: { $context: Promise.resolve({ password: { hash } }) },
+    } as unknown as AuthService<Auth>,
+  );
+  const createdAt = new Date('2026-11-01T09:00:00.000Z');
+  const row = {
+    id: 'u_ada',
+    name: 'Ada King',
+    email: 'ada.king@example.com',
+    role: UserRole.Agent,
+    image: null,
+    banned: false,
+    banExpires: null,
+    createdAt,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    userUpdate.mockResolvedValue(row);
+    accountUpdateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it('updates the name and email and returns the user as a list item', async () => {
+    await expect(
+      service.update(
+        'u_ada',
+        { name: 'Ada King', email: 'ada.king@example.com' },
+        now,
+      ),
+    ).resolves.toEqual({
+      id: 'u_ada',
+      name: 'Ada King',
+      email: 'ada.king@example.com',
+      role: UserRole.Agent,
+      image: null,
+      status: UserStatus.Active,
+      createdAt: createdAt.toISOString(),
+    });
+    expect(userUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'u_ada' },
+        data: { name: 'Ada King', email: 'ada.king@example.com' },
+      }),
+    );
+  });
+
+  it('leaves the password alone when none is given', async () => {
+    await service.update('u_ada', { name: 'Ada King', email: row.email });
+    expect(hash).not.toHaveBeenCalled();
+    expect(accountUpdateMany).not.toHaveBeenCalled();
+    expect(accountCreate).not.toHaveBeenCalled();
+  });
+
+  it('stores the hash of a new password on the credential account', async () => {
+    await service.update('u_ada', {
+      name: 'Ada King',
+      email: row.email,
+      password: 'new-password',
+    });
+    expect(hash).toHaveBeenCalledWith('new-password');
+    expect(accountUpdateMany).toHaveBeenCalledWith({
+      where: { userId: 'u_ada', providerId: 'credential' },
+      data: { password: 'hashed:new-password' },
+    });
+    expect(accountCreate).not.toHaveBeenCalled();
+  });
+
+  it('creates a credential account when the user has none', async () => {
+    accountUpdateMany.mockResolvedValue({ count: 0 });
+    await service.update('u_ada', {
+      name: 'Ada King',
+      email: row.email,
+      password: 'new-password',
+    });
+    expect(accountCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'u_ada',
+        accountId: 'u_ada',
+        providerId: 'credential',
+        password: 'hashed:new-password',
+      }),
+    });
+  });
+
+  it('throws NotFoundException for an unknown id', async () => {
+    userUpdate.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Record not found', {
+        code: 'P2025',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(
+      service.update('u_missing', { name: 'Ada King', email: row.email }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('throws ConflictException when the email belongs to another user', async () => {
+    userUpdate.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(
+      service.update('u_ada', { name: 'Ada King', email: 'taken@example.com' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rethrows other errors', async () => {
+    const error = new Error('database down');
+    userUpdate.mockRejectedValue(error);
+    await expect(
+      service.update('u_ada', { name: 'Ada King', email: row.email }),
+    ).rejects.toBe(error);
   });
 });

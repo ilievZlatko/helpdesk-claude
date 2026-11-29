@@ -19,14 +19,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { FieldGroup } from '@/components/ui/field';
 import { HttpError } from '@/lib/api';
+import { UserFormFields } from './components/user-form-fields';
 import { useCreateUser } from './users-api';
 
 const emptyForm: CreateUserFormValues = { name: '', email: '', password: '' };
@@ -100,39 +95,15 @@ export function CreateUserDialog() {
                 <AlertDescription>{errors.root.message}</AlertDescription>
               </Alert>
             )}
-            <Field data-invalid={!!errors.name}>
-              <FieldLabel htmlFor="new-user-name">Name</FieldLabel>
-              <Input
-                id="new-user-name"
-                autoComplete="off"
-                aria-invalid={!!errors.name}
-                {...register('name')}
-              />
-              <FieldError errors={[errors.name]} />
-            </Field>
-            <Field data-invalid={!!errors.email}>
-              <FieldLabel htmlFor="new-user-email">Email</FieldLabel>
-              <Input
-                id="new-user-email"
-                type="email"
-                autoComplete="off"
-                placeholder="name@company.com"
-                aria-invalid={!!errors.email}
-                {...register('email')}
-              />
-              <FieldError errors={[errors.email]} />
-            </Field>
-            <Field data-invalid={!!errors.password}>
-              <FieldLabel htmlFor="new-user-password">Password</FieldLabel>
-              <Input
-                id="new-user-password"
-                type="password"
-                autoComplete="new-password"
-                aria-invalid={!!errors.password}
-                {...register('password')}
-              />
-              <FieldError errors={[errors.password]} />
-            </Field>
+            <UserFormFields
+              idPrefix="new-user"
+              registered={{
+                name: register('name'),
+                email: register('email'),
+                password: register('password'),
+              }}
+              errors={errors}
+            />
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">

@@ -149,10 +149,10 @@ describe('UsersTable', () => {
       expect(shownNames()[0]).toBe('Liam Chen');
     });
 
-    it('sorts by date added, newest first on the first click', async () => {
+    it('sorts by creation date, newest first on the first click', async () => {
       const user = renderTable([admin, liam, maya, sofia]);
 
-      await user.click(screen.getByRole('button', { name: 'Added' }));
+      await user.click(screen.getByRole('button', { name: 'Created' }));
 
       expect(shownNames()).toEqual([
         'Maya Thompson',
@@ -160,7 +160,10 @@ describe('UsersTable', () => {
         'Liam Chen',
         'Helpdesk Admin',
       ]);
-      expect(columnHeader('Added')).toHaveAttribute('aria-sort', 'descending');
+      expect(columnHeader('Created')).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      );
     });
   });
 
@@ -168,7 +171,7 @@ describe('UsersTable', () => {
     it('has a filter button in every column header', () => {
       renderTable([admin]);
 
-      for (const column of ['User', 'Role', 'Status', 'Added']) {
+      for (const column of ['User', 'Role', 'Status', 'Created']) {
         expect(
           within(columnHeader(column)).getByRole('button', {
             name: `Filter by ${column}`,
@@ -222,13 +225,13 @@ describe('UsersTable', () => {
       expect(shownNames()).toEqual(['Liam Chen']);
     });
 
-    it('filters by when the user was added', async () => {
+    it('filters by when the user was created', async () => {
       const user = renderTable([admin, liam, maya, sofia]);
 
-      await pickOption(user, 'Added', 'Past 7 days');
+      await pickOption(user, 'Created', 'Past 7 days');
       expect(shownNames()).toEqual(['Maya Thompson']);
 
-      await pickOption(user, 'Added', 'Past 90 days');
+      await pickOption(user, 'Created', 'Past 90 days');
       expect(shownNames()).toEqual([
         'Liam Chen',
         'Maya Thompson',
@@ -394,6 +397,36 @@ describe('UsersTable', () => {
       await user.click(screen.getByRole('button', { name: 'User' }));
 
       expect(shownNames()[0]).toBe('User 25');
+    });
+  });
+
+  describe('editing', () => {
+    it('has no edit buttons without onEdit', () => {
+      renderTable([maya]);
+      expect(
+        screen.queryByRole('button', { name: /^Edit / }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("calls onEdit with the row's user when its pencil button is clicked", async () => {
+      const onEdit = vi.fn();
+      const user = userEvent.setup();
+      render(<UsersTable users={[maya, sofia]} onEdit={onEdit} />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'Edit Sofia Ramirez' }),
+      );
+
+      expect(onEdit).toHaveBeenCalledExactlyOnceWith(
+        sofia,
+        screen.getByRole('button', { name: 'Edit Sofia Ramirez' }),
+      );
+    });
+
+    it('heads the edit column "Actions", with no sort or filter', () => {
+      render(<UsersTable users={[maya]} onEdit={vi.fn()} />);
+      const header = screen.getByRole('columnheader', { name: 'Actions' });
+      expect(within(header).queryByRole('button')).not.toBeInTheDocument();
     });
   });
 });

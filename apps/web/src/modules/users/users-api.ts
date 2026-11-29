@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createUserResponseSchema,
+  updateUserResponseSchema,
   userListResponseSchema,
   type CreateUserInput,
+  type UpdateUserInput,
   type UserListItem,
 } from '@helpdesk/shared';
-import { getJson, postJson } from '@/lib/api';
+import { getJson, patchJson, postJson } from '@/lib/api';
 
 /** Query key for the user list; invalidate it after creating or editing users. */
 export const usersQueryKey = ['users'] as const;
@@ -35,6 +37,34 @@ export function useCreateUser() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: usersQueryKey }),
+  });
+}
+
+/**
+ * `PATCH /api/users/:id` (admins only): updates the name and email, and the
+ * password when `input.password` is set. Returns the updated user. Rejects
+ * with `HttpError` 409 when the email is taken and 404 for an unknown user.
+ */
+export async function updateUser(
+  id: string,
+  input: UpdateUserInput,
+): Promise<UserListItem> {
+  return (
+    await patchJson(
+      `/api/users/${encodeURIComponent(id)}`,
+      input,
+      updateUserResponseSchema,
+    )
+  ).user;
+}
+
+/** Updates a user, then refetches the user list. */
+export function useUpdateUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateUserInput }) =>
+      updateUser(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersQueryKey }),
   });
 }

@@ -249,7 +249,7 @@ test.describe('when the user list cannot be loaded', () => {
 test.describe('on a phone-sized screen', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('hides the Role and Added columns, shows the role in the User cell, and fits the width', async ({
+  test('hides the Role and Created columns, shows the role in the User cell, and fits the width', async ({
     page,
   }, testInfo) => {
     await signInViaApi(page.request, ADMIN_USER);
@@ -264,11 +264,14 @@ test.describe('on a phone-sized screen', () => {
     await expect(
       table.getByRole('columnheader', { name: 'Status' }),
     ).toBeVisible();
+    await expect(
+      table.getByRole('columnheader', { name: 'Actions' }),
+    ).toBeVisible();
     await expect(table.getByRole('columnheader', { name: 'Role' })).toHaveCount(
       0,
     );
     await expect(
-      table.getByRole('columnheader', { name: 'Added' }),
+      table.getByRole('columnheader', { name: 'Created' }),
     ).toHaveCount(0);
 
     for (const { email, roleLabel } of [
@@ -276,8 +279,8 @@ test.describe('on a phone-sized screen', () => {
       { email: agent.email, roleLabel: 'Agent' },
     ]) {
       await searchUsers(page, email);
-      // Only the User and Status cells are shown...
-      await expect(userRow(page, email).getByRole('cell')).toHaveCount(2);
+      // Only the User, Status and Actions cells are shown...
+      await expect(userRow(page, email).getByRole('cell')).toHaveCount(3);
       // ...with one role badge (in the User cell) and the status badge.
       await expect(badge(page, email, roleLabel)).toHaveCount(1);
       await expect(badge(page, email, 'Active')).toHaveCount(1);
@@ -297,20 +300,28 @@ test.describe('on a phone-sized screen', () => {
 });
 
 test.describe('on a desktop screen', () => {
-  test('shows the Role and Added columns, with one role badge per row', async ({
+  test('shows the Role, Created and Actions columns, with one role badge per row', async ({
     page,
   }) => {
     await signInViaApi(page.request, ADMIN_USER);
     await openUsersPage(page);
 
     const table = usersTable(page);
-    for (const name of ['User', 'Role', 'Status', 'Added']) {
+    for (const name of ['User', 'Role', 'Status', 'Created', 'Actions']) {
       await expect(table.getByRole('columnheader', { name })).toBeVisible();
     }
-    for (const { email, roleLabel } of seededUsers) {
+    // Actions is a plain label: no sort or filter button.
+    await expect(
+      table.getByRole('columnheader', { name: 'Actions' }).getByRole('button'),
+    ).toHaveCount(0);
+    for (const { name, email, roleLabel } of seededUsers) {
       await searchUsers(page, email);
-      await expect(userRow(page, email).getByRole('cell')).toHaveCount(4);
+      await expect(userRow(page, email).getByRole('cell')).toHaveCount(5);
       await expect(badge(page, email, roleLabel)).toHaveCount(1);
+      // Every user, the signed-in admin included, has an edit button.
+      await expect(
+        userRow(page, email).getByRole('button', { name: `Edit ${name}` }),
+      ).toBeVisible();
     }
   });
 });

@@ -2,6 +2,7 @@ import {
   UserRole,
   UserStatus,
   createUserSchema,
+  updateUserSchema,
   currentUserSchema,
   userListResponseSchema,
   userRoleSchema,
@@ -126,5 +127,44 @@ describe('createUserSchema', () => {
 
   it('rejects missing fields', () => {
     expect(createUserSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('updateUserSchema', () => {
+  const input = { name: 'Ada Lovelace', email: 'ada@example.com' };
+
+  it('trims the name and normalizes the email', () => {
+    expect(
+      updateUserSchema.parse({
+        name: '  Ada Lovelace ',
+        email: ' Ada@Example.COM ',
+      }),
+    ).toEqual({ name: 'Ada Lovelace', email: 'ada@example.com' });
+  });
+
+  it('treats a missing or empty password as "unchanged"', () => {
+    expect(updateUserSchema.parse(input).password).toBeUndefined();
+    expect(
+      updateUserSchema.parse({ ...input, password: '' }).password,
+    ).toBeUndefined();
+  });
+
+  it('keeps a new password of 8 to 128 characters', () => {
+    const withPassword = (password: string) =>
+      updateUserSchema.safeParse({ ...input, password });
+    expect(withPassword('correct-horse').data?.password).toBe('correct-horse');
+    expect(withPassword('1234567').success).toBe(false);
+    expect(withPassword('x'.repeat(128)).success).toBe(true);
+    expect(withPassword('x'.repeat(129)).success).toBe(false);
+  });
+
+  it('validates the name and email like createUserSchema', () => {
+    expect(updateUserSchema.safeParse({ ...input, name: 'Al' }).success).toBe(
+      false,
+    );
+    expect(
+      updateUserSchema.safeParse({ ...input, email: 'not-an-email' }).success,
+    ).toBe(false);
+    expect(updateUserSchema.safeParse({}).success).toBe(false);
   });
 });

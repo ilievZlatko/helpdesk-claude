@@ -1,8 +1,15 @@
-import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   UserRole,
   UserStatus,
   type CreateUserInput,
+  type UpdateUserInput,
   type UserListItem,
 } from '@helpdesk/shared';
 import { AuthService } from '@thallesp/nestjs-better-auth';
@@ -66,6 +73,17 @@ function isDuplicateEmail(error: unknown): boolean {
   );
 }
 
+/** Prisma's error when `update` finds no row with the given id. */
+function isNotFound(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2025'
+  );
+}
+
+/** better-auth's provider id for email-and-password accounts. */
+const CREDENTIAL_PROVIDER = 'credential';
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -111,5 +129,59 @@ export class UsersService {
       select: listItemSelect,
     });
     return toListItem(user, now);
+  }
+
+  /**
+   * Updates a user's name and email and, when `password` is given, their
+   * password; without it the password is left as it is. The password is
+   * hashed with better-auth's configured hasher, and the user row and the
+   * credential account are written in one transaction, so a rejected email
+   * never leaves a changed password behind. Throws `NotFoundException` for an
+   * unknown id and `ConflictException` when the email belongs to someone else.
+   */
+  async update(
+    id: string,
+    { name, email, password }: UpdateUserInput,
+    now = new Date(),
+  ): Promise<UserListItem> {
+    const passwordHash = password
+      ? await (await this.auth.instance.$context).password.hash(password)
+      : undefined;
+    try {
+      const user = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.user.update({
+          where: { id },
+          data: { name, email },
+          select: listItemSelect,
+        });
+        if (passwordHash) {
+          const { count } = await tx.account.updateMany({
+            where: { userId: id, providerId: CREDENTIAL_PROVIDER },
+            data: { password: passwordHash },
+          });
+          // A user without a password yet (e.g. created another way) gets a
+          // credential account, as better-auth's own set-password does.
+          if (count === 0) {
+            await tx.account.create({
+              data: {
+                id: randomUUID(),
+                userId: id,
+                accountId: id,
+                providerId: CREDENTIAL_PROVIDER,
+                password: passwordHash,
+              },
+            });
+          }
+        }
+        return updated;
+      });
+      return toListItem(user, now);
+    } catch (error) {
+      if (isNotFound(error)) throw new NotFoundException('User not found.');
+      if (isDuplicateEmail(error)) {
+        throw new ConflictException('A user with this email already exists.');
+      }
+      throw error;
+    }
   }
 }

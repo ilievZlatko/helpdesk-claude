@@ -1,7 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UserRole, UserStatus, type UserListItem } from '@helpdesk/shared';
-import { apiErrorResponse, apiResponse, mockApiGet } from '@/test/api-mocks';
+import {
+  apiErrorResponse,
+  apiResponse,
+  mockApiGet,
+  mockApiPatch,
+} from '@/test/api-mocks';
 import { renderWithQuery } from '@/test/render-with-query';
 import { UsersList } from '../users-list';
 
@@ -51,7 +56,7 @@ describe('UsersList', () => {
     expect(get).toHaveBeenCalledWith('/api/users');
   });
 
-  it('shows each user with their email, role, status and date added', async () => {
+  it('shows each user with their email, role, status and creation date', async () => {
     mockUsers([admin, liam]);
     renderList();
 
@@ -133,5 +138,59 @@ describe('UsersList', () => {
     renderList();
 
     expect(await screen.findByText('No users yet.')).toBeInTheDocument();
+  });
+
+  it("opens the edit dialog with the user's data from the row's pencil button", async () => {
+    mockUsers([admin, liam]);
+    const user = userEvent.setup();
+    renderList();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit Liam Chen' }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Edit user' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Liam Chen');
+    expect(screen.getByLabelText('Email')).toHaveValue('liam.chen@example.com');
+  });
+
+  it('shows the saved changes in the table after editing', async () => {
+    const renamed = { ...liam, name: 'Liam Chen-Park' };
+    mockApiGet()
+      .mockResolvedValueOnce(apiResponse({ users: [admin, liam] }))
+      .mockResolvedValue(apiResponse({ users: [admin, renamed] }));
+    mockApiPatch().mockResolvedValue(apiResponse({ user: renamed }));
+    const user = userEvent.setup();
+    renderList();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit Liam Chen' }),
+    );
+    const name = await screen.findByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'Liam Chen-Park');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Edit Liam Chen-Park' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("returns focus to the row's pencil button when the dialog closes", async () => {
+    mockUsers([admin, liam]);
+    const user = userEvent.setup();
+    renderList();
+
+    const pencil = await screen.findByRole('button', {
+      name: 'Edit Liam Chen',
+    });
+    await user.click(pencil);
+    await screen.findByRole('dialog', { name: 'Edit user' });
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(pencil).toHaveFocus());
   });
 });

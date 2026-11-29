@@ -1,3 +1,5 @@
+import { useCallback, useRef, useState } from 'react';
+import type { UserListItem } from '@helpdesk/shared';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { columnHeaderLabelClass } from '@/lib/table';
@@ -16,9 +18,16 @@ import {
   userColumnClasses,
   userColumnLabels,
 } from './components/users-table-columns';
+import { EditUserDialog } from './edit-user-dialog';
 import { useUsers } from './users-api';
 
-const userColumnIds = ['name', 'role', 'status', 'createdAt'] as const;
+const userColumnIds = [
+  'name',
+  'role',
+  'status',
+  'createdAt',
+  'actions',
+] as const;
 
 type UsersListProps = {
   /** The signed-in user's id, to mark their own row. */
@@ -27,10 +36,21 @@ type UsersListProps = {
 
 /**
  * The user list: a sortable, filterable, paginated table of every user, with
- * loading, error and empty states.
+ * loading, error and empty states. Each row's pencil button opens the edit
+ * dialog for that user.
  */
 export function UsersList({ currentUserId }: UsersListProps) {
   const users = useUsers();
+  // Kept after closing, so the dialog keeps its content while it animates out.
+  const [editing, setEditing] = useState<UserListItem | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  // The pencil button that opened the dialog, focused again when it closes.
+  const editTrigger = useRef<HTMLElement | null>(null);
+  const onEdit = useCallback((user: UserListItem, trigger: HTMLElement) => {
+    editTrigger.current = trigger;
+    setEditing(user);
+    setEditOpen(true);
+  }, []);
 
   if (users.isPending) return <UsersTableSkeleton />;
 
@@ -58,7 +78,23 @@ export function UsersList({ currentUserId }: UsersListProps) {
     return <p className="text-sm text-muted-foreground">No users yet.</p>;
   }
 
-  return <UsersTable users={users.data} currentUserId={currentUserId} />;
+  return (
+    <>
+      <UsersTable
+        users={users.data}
+        currentUserId={currentUserId}
+        onEdit={onEdit}
+      />
+      {editing && (
+        <EditUserDialog
+          user={editing}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          returnFocusTo={editTrigger}
+        />
+      )}
+    </>
+  );
 }
 
 /** The real table's column headings, as plain text (the skeleton's header). */
@@ -118,6 +154,9 @@ function UsersTableSkeleton() {
               </TableCell>
               <TableCell className="hidden lg:table-cell">
                 <Skeleton className="h-4 w-24" />
+              </TableCell>
+              <TableCell className={userColumnClasses.actions.cell}>
+                <Skeleton className="ml-auto size-8 rounded-md" />
               </TableCell>
             </TableRow>
           ))}

@@ -4,9 +4,16 @@ import {
   apiNetworkError,
   apiResponse,
   mockApiGet,
+  mockApiPatch,
   mockApiPost,
 } from '@/test/api-mocks';
-import { HttpError, InvalidResponseError, getJson, postJson } from './api';
+import {
+  HttpError,
+  InvalidResponseError,
+  getJson,
+  patchJson,
+  postJson,
+} from './api';
 
 const health = { status: 'ok', timestamp: '2026-11-28T10:00:00.000Z' };
 
@@ -80,6 +87,39 @@ describe('postJson', () => {
 
     await expect(
       postJson('/api/things', body, healthResponseSchema),
+    ).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+});
+
+describe('patchJson', () => {
+  const body = { hello: 'world' };
+
+  it('PATCHes the body and returns the parsed response', async () => {
+    const patch = mockApiPatch().mockResolvedValue(apiResponse(health));
+
+    await expect(
+      patchJson('/api/things/1', body, healthResponseSchema),
+    ).resolves.toEqual(health);
+    expect(patch).toHaveBeenCalledWith('/api/things/1', body);
+  });
+
+  it('throws an HttpError with the status for a non-2xx response', async () => {
+    mockApiPatch().mockRejectedValue(apiErrorResponse(404));
+
+    const error = await patchJson(
+      '/api/things/1',
+      body,
+      healthResponseSchema,
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HttpError);
+    expect((error as HttpError).status).toBe(404);
+  });
+
+  it('throws an InvalidResponseError for a body that does not match', async () => {
+    mockApiPatch().mockResolvedValue(apiResponse({ status: 'maybe' }));
+
+    await expect(
+      patchJson('/api/things/1', body, healthResponseSchema),
     ).rejects.toBeInstanceOf(InvalidResponseError);
   });
 });

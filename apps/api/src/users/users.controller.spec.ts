@@ -15,6 +15,7 @@ describe('UsersController', () => {
   const users = {
     list: vi.fn<() => Promise<UserListItem[]>>(),
     create: vi.fn<() => Promise<UserListItem>>(),
+    update: vi.fn<() => Promise<UserListItem>>(),
   };
 
   const session = (user: Record<string, unknown>) =>
@@ -109,6 +110,27 @@ describe('UsersController', () => {
       users.create.mockResolvedValue(ada);
       await expect(controller.create(body)).resolves.toEqual({ user: ada });
       expect(users.create).toHaveBeenCalledWith(body);
+    });
+  });
+
+  describe('update', () => {
+    const ada: UserListItem = {
+      id: 'u_ada',
+      name: 'Ada King',
+      email: 'ada.king@example.com',
+      role: UserRole.Agent,
+      status: UserStatus.Active,
+      image: null,
+      createdAt: '2026-11-28T10:00:00.000Z',
+    };
+
+    it('updates the user through the service', async () => {
+      const body = { name: 'Ada King', email: 'ada.king@example.com' };
+      users.update.mockResolvedValue(ada);
+      await expect(controller.update('u_ada', body)).resolves.toEqual({
+        user: ada,
+      });
+      expect(users.update).toHaveBeenCalledWith('u_ada', body);
     });
   });
 });

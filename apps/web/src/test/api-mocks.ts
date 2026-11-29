@@ -1,5 +1,5 @@
 // Test helpers for code that calls the API through `apiClient` (lib/api.ts):
-// stub its `get` and `post` with axios-shaped results instead of hitting the network.
+// stub its `get`, `post` and `patch` with axios-shaped results instead of hitting the network.
 import {
   AxiosError,
   AxiosHeaders,
@@ -40,4 +40,9 @@ export function mockApiGet() {
 /** Stubs `apiClient.post`; returns the spy to check calls or chain results. */
 export function mockApiPost() {
   return vi.spyOn(apiClient, 'post');
+}
+
+/** Stubs `apiClient.patch`; returns the spy to check calls or chain results. */
+export function mockApiPatch() {
+  return vi.spyOn(apiClient, 'patch');
 }
