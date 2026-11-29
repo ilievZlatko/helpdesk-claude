@@ -10,6 +10,7 @@
     "typecheck": "tsc -b",
     "lint": "oxlint src",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "catalog:",
     "jsdom": "^31.0.1",
     "oxlint": "catalog:",
     "shadcn": "^4.23.0",

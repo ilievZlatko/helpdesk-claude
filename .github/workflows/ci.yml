@@ -1,5 +1,9 @@
 name: CI
 
+# Every job below is a required status check on `main` (branch protection),
+# so a pull request can only be merged once all of them are green. Renaming a
+# job renames its check: update the branch protection rule too.
+
 on:
   push:
     branches: [main]
@@ -9,11 +13,78 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
 jobs:
-  ci:
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm format:check
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm test
+
+  # Fails when any package is below 80% lines, statements, functions or
+  # branches (thresholds in each package's vitest.config.ts).
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm test:coverage
+
+      - name: Upload the coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: |
+            apps/api/coverage/
+            apps/web/coverage/
+            packages/shared/coverage/
+          retention-days: 14
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+
+  api-e2e:
+    name: API e2e tests
     runs-on: ubuntu-latest
     env:
-      TURBO_TELEMETRY_DISABLED: 1
       DATABASE_URL: postgresql://helpdesk:helpdesk@localhost:5432/helpdesk
       BETTER_AUTH_URL: http://localhost:3000
       # Dev/test-only seed accounts (see apps/api/.env.example).
@@ -36,21 +107,10 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - name: Build the shared package and generate the Prisma client
+        run: pnpm turbo run build --filter=@helpdesk/shared && pnpm db:generate
 
       - name: Apply database migrations
         run: pnpm --filter @helpdesk/api db:deploy
@@ -62,9 +122,9 @@ jobs:
         run: pnpm --filter @helpdesk/api test:e2e
 
   e2e:
+    name: Playwright e2e tests
     runs-on: ubuntu-latest
     env:
-      TURBO_TELEMETRY_DISABLED: 1
       # The Playwright run creates, migrates, empties and seeds this database
       # itself (apps/e2e/scripts/prepare-db.ts) and starts its own API and web
       # server; see apps/e2e/env.ts for the other settings.
@@ -85,15 +145,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       - name: Install Chromium for Playwright
         run: pnpm --filter @helpdesk/e2e exec playwright install --with-deps chromium
@@ -108,3 +160,62 @@ jobs:
           name: playwright-report
           path: apps/e2e/playwright-report/
           retention-days: 14
+
+  docker:
+    name: Docker image (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [api, web]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Build only (no registry push yet); layers are cached per target.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: false
+          load: true
+          tags: helpdesk-${{ matrix.target }}:ci
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+      # Starts the image against an empty Postgres and waits for a healthy
+      # /api/health (which also checks the database connection).
+      - name: Smoke-test the API image
+        if: matrix.target == 'api'
+        run: |
+          docker network create smoke
+          docker run -d --name db --network smoke \
+            -e POSTGRES_USER=helpdesk -e POSTGRES_PASSWORD=helpdesk -e POSTGRES_DB=helpdesk \
+            postgres:18-alpine
+          until docker exec db pg_isready -U helpdesk -d helpdesk; do sleep 1; done
+          docker run -d --name api --network smoke -p 3000:3000 \
+            -e DATABASE_URL=postgresql://helpdesk:helpdesk@db:5432/helpdesk \
+            -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e CLIENT_IP_HEADER=x-real-ip \
+            helpdesk-api:ci
+          for i in $(seq 1 30); do
+            curl -fsS localhost:3000/api/health && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
+      # nginx refuses to start if the API_UPSTREAM host doesn't resolve, so
+      # point `api` somewhere; only the static SPA routes are checked here.
+      - name: Smoke-test the web image
+        if: matrix.target == 'web'
+        run: |
+          docker run -d --name web -p 8080:80 --add-host api:127.0.0.1 helpdesk-web:ci
+          for i in $(seq 1 15); do
+            curl -fsS -o /dev/null localhost:8080/users && exit 0
+            sleep 1
+          done
+          docker logs web
+          exit 1
