@@ -30,16 +30,19 @@ import {
   userColumns,
   type UserColumnId,
   type UserDataColumnId,
+  type UserRowAction,
 } from './users-table-columns';
 
 type UsersTableProps = {
   users: UserListItem[];
   currentUserId?: string;
   /**
-   * Adds an edit (pencil) button to each row, which calls this with the row's
-   * user and the button itself.
+   * With both, each row gets an edit (pencil) and, except for admins, a
+   * delete (trash) button, which call these with the row's user and the
+   * button itself.
    */
-  onEdit?: (user: UserListItem, trigger: HTMLElement) => void;
+  onEdit?: UserRowAction;
+  onDelete?: UserRowAction;
 };
 
 /**
@@ -48,10 +51,19 @@ type UsersTableProps = {
  * funnel button; the footer pages through the results with a choice of rows
  * per page. All of it runs on the loaded list.
  */
-export function UsersTable({ users, currentUserId, onEdit }: UsersTableProps) {
+export function UsersTable({
+  users,
+  currentUserId,
+  onEdit,
+  onDelete,
+}: UsersTableProps) {
   const columns = useMemo(
-    () => userColumns(currentUserId, onEdit),
-    [currentUserId, onEdit],
+    () =>
+      userColumns(
+        currentUserId,
+        onEdit && onDelete ? { onEdit, onDelete } : undefined,
+      ),
+    [currentUserId, onEdit, onDelete],
   );
   const table = useTable({
     features,

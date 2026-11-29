@@ -18,6 +18,7 @@ import {
   userColumnClasses,
   userColumnLabels,
 } from './components/users-table-columns';
+import { DeleteUserDialog } from './delete-user-dialog';
 import { EditUserDialog } from './edit-user-dialog';
 import { useUsers } from './users-api';
 
@@ -37,19 +38,27 @@ type UsersListProps = {
 /**
  * The user list: a sortable, filterable, paginated table of every user, with
  * loading, error and empty states. Each row's pencil button opens the edit
- * dialog for that user.
+ * dialog for that user, and its trash button (agents only) asks to confirm
+ * deleting them.
  */
 export function UsersList({ currentUserId }: UsersListProps) {
   const users = useUsers();
   // Kept after closing, so the dialog keeps its content while it animates out.
   const [editing, setEditing] = useState<UserListItem | null>(null);
   const [editOpen, setEditOpen] = useState(false);
-  // The pencil button that opened the dialog, focused again when it closes.
-  const editTrigger = useRef<HTMLElement | null>(null);
-  const onEdit = useCallback((user: UserListItem, trigger: HTMLElement) => {
-    editTrigger.current = trigger;
+  const [deleting, setDeleting] = useState<UserListItem | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  // The row button that opened a dialog, focused again when it closes.
+  const trigger = useRef<HTMLElement | null>(null);
+  const onEdit = useCallback((user: UserListItem, button: HTMLElement) => {
+    trigger.current = button;
     setEditing(user);
     setEditOpen(true);
+  }, []);
+  const onDelete = useCallback((user: UserListItem, button: HTMLElement) => {
+    trigger.current = button;
+    setDeleting(user);
+    setDeleteOpen(true);
   }, []);
 
   if (users.isPending) return <UsersTableSkeleton />;
@@ -84,13 +93,22 @@ export function UsersList({ currentUserId }: UsersListProps) {
         users={users.data}
         currentUserId={currentUserId}
         onEdit={onEdit}
+        onDelete={onDelete}
       />
       {editing && (
         <EditUserDialog
           user={editing}
           open={editOpen}
           onOpenChange={setEditOpen}
-          returnFocusTo={editTrigger}
+          returnFocusTo={trigger}
+        />
+      )}
+      {deleting && (
+        <DeleteUserDialog
+          user={deleting}
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          returnFocusTo={trigger}
         />
       )}
     </>
@@ -156,7 +174,7 @@ function UsersTableSkeleton() {
                 <Skeleton className="h-4 w-24" />
               </TableCell>
               <TableCell className={userColumnClasses.actions.cell}>
-                <Skeleton className="ml-auto size-8 rounded-md" />
+                <Skeleton className="ml-auto h-8 w-[4.25rem] rounded-md" />
               </TableCell>
             </TableRow>
           ))}

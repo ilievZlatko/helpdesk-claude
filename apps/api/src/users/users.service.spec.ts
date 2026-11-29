@@ -1,7 +1,11 @@
 import { UserRole, UserStatus } from '@helpdesk/shared';
 import type { AuthService } from '@thallesp/nestjs-better-auth';
 import { APIError } from 'better-auth/api';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Auth } from '../auth/auth.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -44,11 +48,12 @@ describe('UsersService.list', () => {
 
   beforeEach(() => findMany.mockReset());
 
-  it('selects only the listed fields, sorted by name then email', async () => {
+  it('selects only the listed fields of users that are not deleted, sorted by name then email', async () => {
     findMany.mockResolvedValue([]);
     await service.list(now);
 
     expect(findMany).toHaveBeenCalledWith({
+      where: { deletedAt: null },
       select: {
         id: true,
         name: true,
@@ -225,7 +230,7 @@ describe('UsersService.update', () => {
     });
     expect(userUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'u_ada' },
+        where: { id: 'u_ada', deletedAt: null },
         data: { name: 'Ada King', email: 'ada.king@example.com' },
       }),
     );
@@ -299,5 +304,59 @@ describe('UsersService.update', () => {
     await expect(
       service.update('u_ada', { name: 'Ada King', email: row.email }),
     ).rejects.toBe(error);
+  });
+});
+
+describe('UsersService.delete', () => {
+  const userUpdateMany = vi.fn();
+  const userFindUnique = vi.fn();
+  const sessionDeleteMany = vi.fn();
+  const tx = {
+    user: { updateMany: userUpdateMany, findUnique: userFindUnique },
+    session: { deleteMany: sessionDeleteMany },
+  };
+  const $transaction = vi.fn((run: (client: typeof tx) => unknown) => run(tx));
+  const service = new UsersService(
+    { $transaction } as unknown as PrismaService,
+    {} as AuthService<Auth>,
+  );
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('marks an agent as deleted and ends their sessions', async () => {
+    userUpdateMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.delete('u_liam', now)).resolves.toBeUndefined();
+
+    expect(userUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'u_liam', deletedAt: null, role: { not: UserRole.Admin } },
+      data: { deletedAt: now },
+    });
+    expect(sessionDeleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u_liam' },
+    });
+  });
+
+  it('refuses to delete an admin', async () => {
+    userUpdateMany.mockResolvedValue({ count: 0 });
+    userFindUnique.mockResolvedValue({ role: UserRole.Admin, deletedAt: null });
+
+    await expect(service.delete('u_admin')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(sessionDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an unknown id', null],
+    ['an already deleted user', { role: UserRole.Agent, deletedAt: now }],
+  ])('throws NotFoundException for %s', async (_, user) => {
+    userUpdateMany.mockResolvedValue({ count: 0 });
+    userFindUnique.mockResolvedValue(user);
+
+    await expect(service.delete('u_x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(sessionDeleteMany).not.toHaveBeenCalled();
   });
 });

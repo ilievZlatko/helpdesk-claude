@@ -4,6 +4,7 @@ import { UserRole, UserStatus, type UserListItem } from '@helpdesk/shared';
 import {
   apiErrorResponse,
   apiResponse,
+  mockApiDelete,
   mockApiGet,
   mockApiPatch,
 } from '@/test/api-mocks';
@@ -192,5 +193,41 @@ describe('UsersList', () => {
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(pencil).toHaveFocus());
+  });
+
+  it('deletes a user after confirming, and drops them from the table', async () => {
+    mockApiGet()
+      .mockResolvedValueOnce(apiResponse({ users: [admin, liam] }))
+      .mockResolvedValue(apiResponse({ users: [admin] }));
+    const del = mockApiDelete().mockResolvedValue(apiResponse(null, 204));
+    const user = userEvent.setup();
+    renderList();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete Liam Chen' }),
+    );
+    await screen.findByRole('alertdialog', { name: 'Delete Liam Chen?' });
+    await user.click(screen.getByRole('button', { name: 'Delete user' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Liam Chen')).not.toBeInTheDocument(),
+    );
+    expect(del).toHaveBeenCalledWith('/api/users/u_liam');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it("returns focus to the row's trash button when the confirmation is cancelled", async () => {
+    mockUsers([admin, liam]);
+    const user = userEvent.setup();
+    renderList();
+
+    const trash = await screen.findByRole('button', {
+      name: 'Delete Liam Chen',
+    });
+    await user.click(trash);
+    await screen.findByRole('alertdialog');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(trash).toHaveFocus());
   });
 });

@@ -7,7 +7,7 @@ import {
   type UpdateUserInput,
   type UserListItem,
 } from '@helpdesk/shared';
-import { getJson, patchJson, postJson } from '@/lib/api';
+import { deleteRequest, getJson, patchJson, postJson } from '@/lib/api';
 
 /** Query key for the user list; invalidate it after creating or editing users. */
 export const usersQueryKey = ['users'] as const;
@@ -66,5 +66,23 @@ export function useUpdateUser() {
     mutationFn: ({ id, input }: { id: string; input: UpdateUserInput }) =>
       updateUser(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersQueryKey }),
+  });
+}
+
+/**
+ * `DELETE /api/users/:id` (admins only): soft-deletes an agent. Rejects with
+ * `HttpError` 403 for an admin and 404 for an unknown or already deleted user.
+ */
+export function deleteUser(id: string): Promise<void> {
+  return deleteRequest(`/api/users/${encodeURIComponent(id)}`);
+}
+
+/** Deletes a user, then refetches the user list (also when it fails). */
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteUser,
+    // On failure too: a 404 means the user is already gone elsewhere.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: usersQueryKey }),
   });
 }

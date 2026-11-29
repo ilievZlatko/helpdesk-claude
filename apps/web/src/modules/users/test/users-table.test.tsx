@@ -400,31 +400,61 @@ describe('UsersTable', () => {
     });
   });
 
-  describe('editing', () => {
-    it('has no edit buttons without onEdit', () => {
+  describe('row actions', () => {
+    function renderWithActions(users: UserListItem[]) {
+      const onEdit = vi.fn();
+      const onDelete = vi.fn();
+      const user = userEvent.setup();
+      render(<UsersTable users={users} onEdit={onEdit} onDelete={onDelete} />);
+      return { user, onEdit, onDelete };
+    }
+
+    it('has no action buttons or Actions column without the handlers', () => {
       renderTable([maya]);
       expect(
-        screen.queryByRole('button', { name: /^Edit / }),
+        screen.queryByRole('button', { name: /^(Edit|Delete) / }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('columnheader', { name: 'Actions' }),
       ).not.toBeInTheDocument();
     });
 
-    it("calls onEdit with the row's user when its pencil button is clicked", async () => {
-      const onEdit = vi.fn();
-      const user = userEvent.setup();
-      render(<UsersTable users={[maya, sofia]} onEdit={onEdit} />);
+    it("calls onEdit with the row's user and its pencil button", async () => {
+      const { user, onEdit } = renderWithActions([maya, sofia]);
+      const pencil = screen.getByRole('button', { name: 'Edit Sofia Ramirez' });
 
-      await user.click(
-        screen.getByRole('button', { name: 'Edit Sofia Ramirez' }),
-      );
+      await user.click(pencil);
 
-      expect(onEdit).toHaveBeenCalledExactlyOnceWith(
-        sofia,
-        screen.getByRole('button', { name: 'Edit Sofia Ramirez' }),
-      );
+      expect(onEdit).toHaveBeenCalledExactlyOnceWith(sofia, pencil);
     });
 
-    it('heads the edit column "Actions", with no sort or filter', () => {
-      render(<UsersTable users={[maya]} onEdit={vi.fn()} />);
+    it("calls onDelete with the row's user and its trash button", async () => {
+      const { user, onDelete, onEdit } = renderWithActions([maya, sofia]);
+      const trash = screen.getByRole('button', {
+        name: 'Delete Maya Thompson',
+      });
+
+      await user.click(trash);
+
+      expect(onDelete).toHaveBeenCalledExactlyOnceWith(maya, trash);
+      expect(onEdit).not.toHaveBeenCalled();
+    });
+
+    it('offers no delete button for admins', () => {
+      renderWithActions([admin, maya]);
+      expect(
+        screen.getByRole('button', { name: 'Edit Helpdesk Admin' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Delete Helpdesk Admin' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Delete Maya Thompson' }),
+      ).toBeInTheDocument();
+    });
+
+    it('heads the actions column "Actions", with no sort or filter', () => {
+      renderWithActions([maya]);
       const header = screen.getByRole('columnheader', { name: 'Actions' });
       expect(within(header).queryByRole('button')).not.toBeInTheDocument();
     });

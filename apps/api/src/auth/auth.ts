@@ -1,5 +1,6 @@
 import { UserRole } from '@helpdesk/shared';
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin } from 'better-auth/plugins/admin';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
@@ -60,6 +61,27 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           ? [env.CLIENT_IP_HEADER]
           : undefined,
         trustedProxies: env.TRUSTED_PROXIES,
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Soft-deleted users can't sign in (or get a session any other
+          // way). They get the same answer as a wrong password, so the
+          // response doesn't reveal that the account exists.
+          async before(session) {
+            const user = await prisma.user.findUnique({
+              where: { id: session.userId },
+              select: { deletedAt: true },
+            });
+            if (user?.deletedAt) {
+              throw APIError.from('UNAUTHORIZED', {
+                code: 'INVALID_EMAIL_OR_PASSWORD',
+                message: 'Invalid email or password',
+              });
+            }
+          },
+        },
       },
     },
     plugins: [

@@ -37,6 +37,10 @@ model User {
   banned        Boolean?  @default(false)
   banReason     String?
   banExpires    DateTime?
+  // Soft deletion: set when an admin deletes the user. Deleted users are
+  // left out of the user list, can't be edited and can't sign in; the row
+  // stays so their history (e.g. tickets) keeps its author.
+  deletedAt     DateTime?
   sessions      Session[]
   accounts      Account[]
 

@@ -53,3 +53,32 @@ describe('createAuth rate limiting', () => {
     expect(advanced?.ipAddress?.ipAddressHeaders).toBeUndefined();
   });
 });
+
+describe('createAuth session hook', () => {
+  const findUnique = vi.fn();
+  const create = createAuth(
+    { user: { findUnique } } as unknown as PrismaClient,
+    env,
+  ).options.databaseHooks!.session!.create!;
+  type Session = Parameters<NonNullable<typeof create.before>>[0];
+  const runBefore = () => create.before!({ userId: 'u_1' } as Session);
+
+  beforeEach(() => findUnique.mockReset());
+
+  it('lets a user who is not deleted get a session', async () => {
+    findUnique.mockResolvedValue({ deletedAt: null });
+    await expect(runBefore()).resolves.toBeUndefined();
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: 'u_1' },
+      select: { deletedAt: true },
+    });
+  });
+
+  it('refuses a soft-deleted user with the wrong-password error', async () => {
+    findUnique.mockResolvedValue({ deletedAt: new Date() });
+    await expect(runBefore()).rejects.toMatchObject({
+      statusCode: 401,
+      body: expect.objectContaining({ code: 'INVALID_EMAIL_OR_PASSWORD' }),
+    });
+  });
+});
