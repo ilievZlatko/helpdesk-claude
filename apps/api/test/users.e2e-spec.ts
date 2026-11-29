@@ -332,4 +332,127 @@ describe('Users (e2e)', () => {
       expect(await passwordHash(user.id)).toBe(hashBefore);
     });
   });
+
+  describe('DELETE /api/users/:id', () => {
+    async function createdUser(adminCookie: string) {
+      const user = newUser();
+      const res = await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Cookie', adminCookie)
+        .send(user)
+        .expect(201);
+      return { ...user, id: createUserResponseSchema.parse(res.body).user.id };
+    }
+
+    async function adminId() {
+      const { id } = await app
+        .get(PrismaService)
+        .user.findUniqueOrThrow({ where: { email: admin.email } });
+      return id;
+    }
+
+    it('returns 401 without a session', async () => {
+      await request(app.getHttpServer())
+        .delete('/api/users/whatever')
+        .expect(401);
+    });
+
+    it('returns 403 for an agent and deletes nothing', async () => {
+      const user = await createdUser(await signIn(admin.email, admin.password));
+      await request(app.getHttpServer())
+        .delete(`/api/users/${user.id}`)
+        .set('Cookie', await signIn(agent.email, agent.password))
+        .expect(403);
+      const stored = await app
+        .get(PrismaService)
+        .user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(stored.deletedAt).toBeNull();
+    });
+
+    it('returns 403 when the target is an admin', async () => {
+      await request(app.getHttpServer())
+        .delete(`/api/users/${await adminId()}`)
+        .set('Cookie', await signIn(admin.email, admin.password))
+        .expect(403);
+      const stored = await app
+        .get(PrismaService)
+        .user.findUniqueOrThrow({ where: { email: admin.email } });
+      expect(stored.deletedAt).toBeNull();
+    });
+
+    it('returns 404 for an unknown user', async () => {
+      await request(app.getHttpServer())
+        .delete(`/api/users/${randomUUID()}`)
+        .set('Cookie', await signIn(admin.email, admin.password))
+        .expect(404);
+    });
+
+    it('soft-deletes an agent: hidden from the list, signed out, and unable to sign in', async () => {
+      const adminCookie = await signIn(admin.email, admin.password);
+      const user = await createdUser(adminCookie);
+      const userCookie = await signIn(user.email, user.password);
+
+      await request(app.getHttpServer())
+        .delete(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .expect(204);
+
+      // The row stays, marked as deleted.
+      const stored = await app
+        .get(PrismaService)
+        .user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(stored.deletedAt).toBeInstanceOf(Date);
+
+      const list = await request(app.getHttpServer())
+        .get('/api/users')
+        .set('Cookie', adminCookie)
+        .expect(200);
+      expect(
+        userListResponseSchema
+          .parse(list.body)
+          .users.map((listed) => listed.id),
+      ).not.toContain(user.id);
+
+      // Their existing session is gone.
+      await request(app.getHttpServer())
+        .get('/api/users/me')
+        .set('Cookie', userCookie)
+        .expect(401);
+
+      // Signing in fails exactly like a wrong password.
+      const deletedSignIn = await request(app.getHttpServer())
+        .post('/api/auth/sign-in/email')
+        .send({ email: user.email, password: user.password })
+        .expect(401);
+      const wrongPassword = await request(app.getHttpServer())
+        .post('/api/auth/sign-in/email')
+        .send({ email: agent.email, password: 'not-the-password' })
+        .expect(401);
+      expect(deletedSignIn.body).toEqual(wrongPassword.body);
+    });
+
+    it('treats a deleted user as gone: 404 on edit and on a second delete, 409 on reusing the email', async () => {
+      const adminCookie = await signIn(admin.email, admin.password);
+      const user = await createdUser(adminCookie);
+      await request(app.getHttpServer())
+        .delete(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .expect(204);
+
+      await request(app.getHttpServer())
+        .patch(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .send({ name: 'Back Again', email: user.email })
+        .expect(404);
+      await request(app.getHttpServer())
+        .delete(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .expect(404);
+      await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Cookie', adminCookie)
+        .send({ ...newUser(), email: user.email })
+        .expect(409);
+    });
+  });
 });

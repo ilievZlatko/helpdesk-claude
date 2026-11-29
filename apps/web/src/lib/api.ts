@@ -106,6 +106,19 @@ export function patchJson<T>(
   return sendJson('patch', url, body, schema);
 }
 
+/**
+ * Sends a DELETE to `url`, for endpoints that answer with no body (204).
+ * Throws `HttpError` for a non-2xx status; other failures reject with axios's
+ * own error.
+ */
+export async function deleteRequest(url: string): Promise<void> {
+  try {
+    await apiClient.delete(url);
+  } catch (error) {
+    throw toHttpError(url, error);
+  }
+}
+
 export function fetchHealth(): Promise<HealthResponse> {
   return getJson('/api/health', healthResponseSchema);
 }

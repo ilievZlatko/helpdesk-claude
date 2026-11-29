@@ -16,6 +16,7 @@ describe('UsersController', () => {
     list: vi.fn<() => Promise<UserListItem[]>>(),
     create: vi.fn<() => Promise<UserListItem>>(),
     update: vi.fn<() => Promise<UserListItem>>(),
+    delete: vi.fn<() => Promise<void>>(),
   };
 
   const session = (user: Record<string, unknown>) =>
@@ -131,6 +132,14 @@ describe('UsersController', () => {
         user: ada,
       });
       expect(users.update).toHaveBeenCalledWith('u_ada', body);
+    });
+  });
+
+  describe('delete', () => {
+    it('deletes the user through the service', async () => {
+      users.delete.mockResolvedValue();
+      await expect(controller.delete('u_liam')).resolves.toBeUndefined();
+      expect(users.delete).toHaveBeenCalledWith('u_liam');
     });
   });
 });

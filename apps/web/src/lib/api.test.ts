@@ -4,12 +4,14 @@ import {
   apiNetworkError,
   apiResponse,
   mockApiGet,
+  mockApiDelete,
   mockApiPatch,
   mockApiPost,
 } from '@/test/api-mocks';
 import {
   HttpError,
   InvalidResponseError,
+  deleteRequest,
   getJson,
   patchJson,
   postJson,
@@ -121,5 +123,29 @@ describe('patchJson', () => {
     await expect(
       patchJson('/api/things/1', body, healthResponseSchema),
     ).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+});
+
+describe('deleteRequest', () => {
+  it('sends a DELETE to the URL', async () => {
+    const del = mockApiDelete().mockResolvedValue(apiResponse(null, 204));
+
+    await expect(deleteRequest('/api/things/1')).resolves.toBeUndefined();
+    expect(del).toHaveBeenCalledWith('/api/things/1');
+  });
+
+  it('throws an HttpError with the status for a non-2xx response', async () => {
+    mockApiDelete().mockRejectedValue(apiErrorResponse(403));
+
+    const error = await deleteRequest('/api/things/1').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HttpError);
+    expect((error as HttpError).status).toBe(403);
+  });
+
+  it('passes other failures through', async () => {
+    const failure = apiNetworkError();
+    mockApiDelete().mockRejectedValue(failure);
+
+    await expect(deleteRequest('/api/things/1')).rejects.toBe(failure);
   });
 });

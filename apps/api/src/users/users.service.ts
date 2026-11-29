@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -91,9 +92,13 @@ export class UsersService {
     @Inject(AuthService) private readonly auth: AuthService<Auth>,
   ) {}
 
-  /** Every user, sorted by name (then email), with only the listed fields. */
+  /**
+   * Every user that isn't deleted, sorted by name (then email), with only the
+   * listed fields.
+   */
   async list(now = new Date()): Promise<UserListItem[]> {
     const users = await this.prisma.user.findMany({
+      where: { deletedAt: null },
       select: listItemSelect,
       orderBy: [{ name: 'asc' }, { email: 'asc' }],
     });
@@ -137,7 +142,7 @@ export class UsersService {
    * hashed with better-auth's configured hasher, and the user row and the
    * credential account are written in one transaction, so a rejected email
    * never leaves a changed password behind. Throws `NotFoundException` for an
-   * unknown id and `ConflictException` when the email belongs to someone else.
+   * unknown or deleted id and `ConflictException` when the email belongs to someone else.
    */
   async update(
     id: string,
@@ -150,7 +155,8 @@ export class UsersService {
     try {
       const user = await this.prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({
-          where: { id },
+          // A deleted user can't be edited: it answers 404 like a missing one.
+          where: { id, deletedAt: null },
           data: { name, email },
           select: listItemSelect,
         });
@@ -183,5 +189,32 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Soft-deletes an agent: sets `deletedAt` and ends their sessions, in one
+   * transaction. The row stays (the email stays taken). Admins can't be
+   * deleted: the role check is part of the update, so a concurrent role
+   * change can't slip past it. Throws `NotFoundException` for an unknown or
+   * already deleted id and `ForbiddenException` for an admin.
+   */
+  async delete(id: string, now = new Date()): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({
+        where: { id, deletedAt: null, role: { not: UserRole.Admin } },
+        data: { deletedAt: now },
+      });
+      if (count === 0) {
+        const user = await tx.user.findUnique({
+          where: { id },
+          select: { role: true, deletedAt: true },
+        });
+        if (user && !user.deletedAt && user.role === UserRole.Admin) {
+          throw new ForbiddenException('Admins cannot be deleted.');
+        }
+        throw new NotFoundException('User not found.');
+      }
+      await tx.session.deleteMany({ where: { userId: id } });
+    });
   }
 }

@@ -1,6 +1,6 @@
 // Column definitions for the users table (TanStack Table v9): the features it
 // registers, how each column sorts and filters, and its layout classes.
-import type { UserListItem } from '@helpdesk/shared';
+import { UserRole, type UserListItem } from '@helpdesk/shared';
 import {
   columnFilteringFeature,
   createColumnHelper,
@@ -15,7 +15,7 @@ import {
   tableFeatures,
   type FilterFn,
 } from '@tanstack/react-table';
-import { PencilSimpleIcon } from '@phosphor-icons/react';
+import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/modules/auth/user-avatar';
 import { RoleBadge, StatusBadge } from './user-badges';
@@ -61,14 +61,25 @@ const helper = createColumnHelper<typeof features, UserListItem>();
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 
 /**
- * The columns. `currentUserId` marks the signed-in user's row; with `onEdit`
- * each row ends with an edit (pencil) button, passed to `onEdit` as the
- * `trigger` so focus can return to it. The columns are rebuilt only
- * when either changes.
+ * What a row's action buttons call, with the row's user and the button that
+ * was clicked (so focus can return to it).
+ */
+export type UserRowAction = (user: UserListItem, trigger: HTMLElement) => void;
+
+export type UserRowActions = {
+  onEdit: UserRowAction;
+  onDelete: UserRowAction;
+};
+
+/**
+ * The columns. `currentUserId` marks the signed-in user's row; with
+ * `actions` each row ends with an edit (pencil) and a delete (trash) button.
+ * Admins can't be deleted, so their rows have no delete button. The columns
+ * are rebuilt only when either argument changes.
  */
 export function userColumns(
   currentUserId: string | undefined,
-  onEdit?: (user: UserListItem, trigger: HTMLElement) => void,
+  actions?: UserRowActions,
 ) {
   const columns = helper.columns([
     helper.accessor('name', {
@@ -124,22 +135,43 @@ export function userColumns(
       ),
     }),
   ]);
-  if (!onEdit) return columns;
+  if (!actions) return columns;
+  const { onEdit, onDelete } = actions;
   return [
     ...columns,
     helper.display({
       id: 'actions',
-      cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Edit ${row.original.name}`}
-          title="Edit"
-          onClick={(event) => onEdit(row.original, event.currentTarget)}
-        >
-          <PencilSimpleIcon aria-hidden />
-        </Button>
-      ),
+      cell: ({ row }) => {
+        const user = row.original;
+        return (
+          <div className="inline-flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Edit ${user.name}`}
+              title="Edit"
+              onClick={(event) => onEdit(user, event.currentTarget)}
+            >
+              <PencilSimpleIcon aria-hidden />
+            </Button>
+            {user.role === UserRole.Admin ? (
+              // Keeps the pencils lined up across rows.
+              <span className="size-8" aria-hidden />
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                aria-label={`Delete ${user.name}`}
+                title="Delete"
+                onClick={(event) => onDelete(user, event.currentTarget)}
+              >
+                <TrashIcon aria-hidden />
+              </Button>
+            )}
+          </div>
+        );
+      },
     }),
   ];
 }
@@ -165,12 +197,12 @@ export const userColumnClasses: Record<
     head: 'hidden sm:table-cell sm:w-[16%] lg:w-[15%]',
     cell: 'hidden sm:table-cell',
   },
-  status: { head: 'w-32 sm:w-[26%] lg:w-[18%]', cell: '' },
+  status: { head: 'w-[7.25rem] sm:w-[26%] lg:w-[18%]', cell: '' },
   createdAt: {
     head: 'hidden lg:table-cell lg:w-[17%]',
     cell: 'hidden text-muted-foreground lg:table-cell',
   },
-  actions: { head: 'w-20 text-right', cell: 'text-right' },
+  actions: { head: 'w-[5.25rem] text-right sm:w-24', cell: 'text-right' },
 };
 
 export const userColumnLabels: Record<UserColumnId, string> = {

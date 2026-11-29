@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -77,6 +78,18 @@ export class UsersController {
     return updateUserResponseSchema.parse({
       user: await this.users.update(id, body),
     });
+  }
+
+  /**
+   * Soft-deletes a user (see `UsersService.delete`). Admins only; 204 on
+   * success, 403 when the target is an admin, 404 for an unknown or already
+   * deleted id.
+   */
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles([UserRole.Admin])
+  async delete(@Param('id') id: string): Promise<void> {
+    await this.users.delete(id);
   }
 
   /**
