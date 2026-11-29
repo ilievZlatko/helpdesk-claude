@@ -3,7 +3,7 @@
 // GET /api/users. Other tests add users to the shared database, so each test
 // creates its own users with a unique tag in their names and narrows the
 // table to them with the User search before checking order or counts.
-// Run at the default desktop viewport: Role and Added (and their filters) are
+// Run at the default desktop viewport: Role and Created (and their filters) are
 // hidden on small screens.
 import { randomUUID } from 'node:crypto';
 import { UserStatus, type UserListItem } from '@helpdesk/shared';
@@ -116,7 +116,7 @@ test.describe('the users table', () => {
         'aria-sort',
         'ascending',
       );
-      for (const column of ['Role', 'Status', 'Added'] as const) {
+      for (const column of ['Role', 'Status', 'Created'] as const) {
         await expect(columnHeader(page, column)).toHaveAttribute(
           'aria-sort',
           'none',
@@ -141,22 +141,22 @@ test.describe('the users table', () => {
       await expectRows(page, [alpha, bravo, charlie]);
     });
 
-    test('Added sorts newest first on the first click, then oldest first', async ({
+    test('Created sorts newest first on the first click, then oldest first', async ({
       page,
     }, testInfo) => {
       const tag = uniqueTag();
       // Created in this order, so the names' order is not the age order.
       const [second, first, third] = await createUsers(page, testInfo, [
-        { name: `Added ${tag} B` },
-        { name: `Added ${tag} C` },
-        { name: `Added ${tag} A` },
+        { name: `Created ${tag} B` },
+        { name: `Created ${tag} C` },
+        { name: `Created ${tag} A` },
       ]);
       await openUsersPage(page);
       await searchUsers(page, tag);
       await expectRows(page, [third, second, first]);
 
-      await sortButton(page, 'Added').click();
-      await expect(columnHeader(page, 'Added')).toHaveAttribute(
+      await sortButton(page, 'Created').click();
+      await expect(columnHeader(page, 'Created')).toHaveAttribute(
         'aria-sort',
         'descending',
       );
@@ -166,8 +166,8 @@ test.describe('the users table', () => {
       );
       await expectRows(page, [third, first, second]);
 
-      await sortButton(page, 'Added').click();
-      await expect(columnHeader(page, 'Added')).toHaveAttribute(
+      await sortButton(page, 'Created').click();
+      await expect(columnHeader(page, 'Created')).toHaveAttribute(
         'aria-sort',
         'ascending',
       );
@@ -270,14 +270,14 @@ test.describe('the users table', () => {
       await expectRows(page, [active]);
     });
 
-    test('the Added filter keeps users added within the chosen period', async ({
+    test('the Created filter keeps users created within the chosen period', async ({
       page,
     }, testInfo) => {
       const tag = uniqueTag();
       const [recent, monthOld, yearOld] = await createUsers(page, testInfo, [
-        { name: `Added ${tag} A Recent` },
-        { name: `Added ${tag} B Month` },
-        { name: `Added ${tag} C Older` },
+        { name: `Created ${tag} A Recent` },
+        { name: `Created ${tag} B Month` },
+        { name: `Created ${tag} C Older` },
       ]);
       // Users can't be backdated through the API, so the real list is served
       // with two of them moved into the past: 20 and 200 days ago.
@@ -301,16 +301,16 @@ test.describe('the users table', () => {
       await searchUsers(page, tag);
       await expectRows(page, [recent, monthOld, yearOld]);
 
-      await filterBy(page, 'Added', 'Past 7 days');
+      await filterBy(page, 'Created', 'Past 7 days');
       await expectRows(page, [recent]);
 
-      await filterBy(page, 'Added', 'Past 30 days');
+      await filterBy(page, 'Created', 'Past 30 days');
       await expectRows(page, [recent, monthOld]);
 
-      await filterBy(page, 'Added', 'Past 90 days');
+      await filterBy(page, 'Created', 'Past 90 days');
       await expectRows(page, [recent, monthOld]);
 
-      await filterBy(page, 'Added', 'Past year');
+      await filterBy(page, 'Created', 'Past year');
       await expectRows(page, [recent, monthOld, yearOld]);
     });
 
@@ -341,7 +341,7 @@ test.describe('the users table', () => {
           'true',
         );
       }
-      await expect(filterButton(page, 'Added')).toHaveAttribute(
+      await expect(filterButton(page, 'Created')).toHaveAttribute(
         'data-active',
         'false',
       );

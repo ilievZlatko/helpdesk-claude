@@ -66,22 +66,44 @@ export async function getJson<T>(url: string, schema: Schema<T>): Promise<T> {
   return parseBody(url, data, schema);
 }
 
-/**
- * POSTs `body` as JSON to `url` and validates the response with `schema`.
- * Fails the same ways as `getJson`.
- */
-export async function postJson<T>(
+/** Sends `body` as JSON with `method` and validates the response. */
+async function sendJson<T>(
+  method: 'post' | 'patch',
   url: string,
   body: unknown,
   schema: Schema<T>,
 ): Promise<T> {
   let data: unknown;
   try {
-    ({ data } = await apiClient.post<unknown>(url, body));
+    ({ data } = await apiClient[method]<unknown>(url, body));
   } catch (error) {
     throw toHttpError(url, error);
   }
   return parseBody(url, data, schema);
+}
+
+/**
+ * POSTs `body` as JSON to `url` and validates the response with `schema`.
+ * Fails the same ways as `getJson`.
+ */
+export function postJson<T>(
+  url: string,
+  body: unknown,
+  schema: Schema<T>,
+): Promise<T> {
+  return sendJson('post', url, body, schema);
+}
+
+/**
+ * PATCHes `body` as JSON to `url` and validates the response with `schema`.
+ * Fails the same ways as `getJson`.
+ */
+export function patchJson<T>(
+  url: string,
+  body: unknown,
+  schema: Schema<T>,
+): Promise<T> {
+  return sendJson('patch', url, body, schema);
 }
 
 export function fetchHealth(): Promise<HealthResponse> {

@@ -6,6 +6,7 @@ import {
   UserStatus,
   createUserResponseSchema,
   currentUserSchema,
+  updateUserResponseSchema,
   userListResponseSchema,
 } from '@helpdesk/shared';
 import request from 'supertest';
@@ -199,6 +200,136 @@ describe('Users (e2e)', () => {
         .set('Cookie', await signIn(admin.email, admin.password))
         .send({ ...newUser(), email: agent.email })
         .expect(409);
+    });
+  });
+
+  describe('PATCH /api/users/:id', () => {
+    /** Creates a user through the API and returns its id. */
+    async function createdUser(adminCookie: string) {
+      const user = newUser();
+      const res = await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Cookie', adminCookie)
+        .send(user)
+        .expect(201);
+      return { ...user, id: createUserResponseSchema.parse(res.body).user.id };
+    }
+
+    async function passwordHash(userId: string) {
+      const account = await app.get(PrismaService).account.findFirst({
+        where: { userId, providerId: 'credential' },
+        select: { password: true },
+      });
+      return account?.password;
+    }
+
+    it('returns 401 without a session', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/users/whatever')
+        .send({ name: 'Ada King', email: 'ada@example.com' })
+        .expect(401);
+    });
+
+    it('returns 403 for an agent', async () => {
+      const user = await createdUser(await signIn(admin.email, admin.password));
+      await request(app.getHttpServer())
+        .patch(`/api/users/${user.id}`)
+        .set('Cookie', await signIn(agent.email, agent.password))
+        .send({ name: 'Hacked Name', email: user.email })
+        .expect(403);
+      const stored = await app
+        .get(PrismaService)
+        .user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(stored.name).toBe(user.name);
+    });
+
+    it.each([
+      ['a short name', { name: 'Al' }],
+      ['an invalid email', { email: 'not-an-email' }],
+      ['a short password', { password: '1234567' }],
+    ])('returns 400 for %s', async (_, override) => {
+      const adminCookie = await signIn(admin.email, admin.password);
+      const user = await createdUser(adminCookie);
+      await request(app.getHttpServer())
+        .patch(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .send({ name: user.name, email: user.email, ...override })
+        .expect(400);
+    });
+
+    it('returns 404 for an unknown user', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/users/${randomUUID()}`)
+        .set('Cookie', await signIn(admin.email, admin.password))
+        .send({ name: 'Ada King', email: `${randomUUID()}@example.com` })
+        .expect(404);
+    });
+
+    it('updates the name and email and keeps the password when none is sent', async () => {
+      const adminCookie = await signIn(admin.email, admin.password);
+      const user = await createdUser(adminCookie);
+      const hashBefore = await passwordHash(user.id);
+      const email = `e2e-edit-${randomUUID()}@example.com`;
+      createdEmails.push(email);
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .send({ name: '  Ada King ', email: email.toUpperCase(), password: '' })
+        .expect(200);
+
+      expect(updateUserResponseSchema.parse(res.body).user).toMatchObject({
+        id: user.id,
+        name: 'Ada King',
+        email,
+        role: UserRole.Agent,
+      });
+      expect(await passwordHash(user.id)).toBe(hashBefore);
+      // The old password still works, with the new email.
+      await signIn(email, user.password);
+    });
+
+    it('changes the password when one is sent', async () => {
+      const adminCookie = await signIn(admin.email, admin.password);
+      const user = await createdUser(adminCookie);
+
+      await request(app.getHttpServer())
+        .patch(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .send({
+          name: user.name,
+          email: user.email,
+          password: 'a-brand-new-password',
+        })
+        .expect(200);
+
+      await signIn(user.email, 'a-brand-new-password');
+      await request(app.getHttpServer())
+        .post('/api/auth/sign-in/email')
+        .send({ email: user.email, password: user.password })
+        .expect(401);
+    });
+
+    it('returns 409 and changes nothing when the email is taken', async () => {
+      const adminCookie = await signIn(admin.email, admin.password);
+      const user = await createdUser(adminCookie);
+      const hashBefore = await passwordHash(user.id);
+
+      await request(app.getHttpServer())
+        .patch(`/api/users/${user.id}`)
+        .set('Cookie', adminCookie)
+        .send({
+          name: 'Ada King',
+          email: agent.email,
+          password: 'a-brand-new-password',
+        })
+        .expect(409);
+
+      const stored = await app
+        .get(PrismaService)
+        .user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(stored).toMatchObject({ name: user.name, email: user.email });
+      expect(await passwordHash(user.id)).toBe(hashBefore);
     });
   });
 });

@@ -75,7 +75,7 @@ export async function openUsersPage(page: Page): Promise<void> {
 }
 
 /** The columns of the users table, by their header label. */
-export type UserColumn = 'User' | 'Role' | 'Status' | 'Added';
+export type UserColumn = 'User' | 'Role' | 'Status' | 'Created';
 
 export function columnHeader(page: Page, column: UserColumn) {
   return usersTable(page).getByRole('columnheader', { name: column });

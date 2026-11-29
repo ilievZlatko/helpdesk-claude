@@ -18,7 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { roleLabel } from '@/modules/auth/user-display';
-import { ariaSort } from '@/lib/table';
+import { ariaSort, columnHeaderLabelClass } from '@/lib/table';
 import { cn } from '@/lib/utils';
 import { statusLabels } from './user-labels';
 import {
@@ -29,21 +29,30 @@ import {
   userColumnLabels,
   userColumns,
   type UserColumnId,
+  type UserDataColumnId,
 } from './users-table-columns';
 
 type UsersTableProps = {
   users: UserListItem[];
   currentUserId?: string;
+  /**
+   * Adds an edit (pencil) button to each row, which calls this with the row's
+   * user and the button itself.
+   */
+  onEdit?: (user: UserListItem, trigger: HTMLElement) => void;
 };
 
 /**
  * The user list as a table. Each column header sorts its column and has a
- * filter (name or email, role, status, when the user was added) behind a
+ * filter (name or email, role, status, when the user was created) behind a
  * funnel button; the footer pages through the results with a choice of rows
  * per page. All of it runs on the loaded list.
  */
-export function UsersTable({ users, currentUserId }: UsersTableProps) {
-  const columns = useMemo(() => userColumns(currentUserId), [currentUserId]);
+export function UsersTable({ users, currentUserId, onEdit }: UsersTableProps) {
+  const columns = useMemo(
+    () => userColumns(currentUserId, onEdit),
+    [currentUserId, onEdit],
+  );
   const table = useTable({
     features,
     columns,
@@ -67,6 +76,18 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
             <TableRow key={group.id}>
               {group.headers.map((header) => {
                 const id = header.column.id as UserColumnId;
+                if (id === 'actions') {
+                  return (
+                    <TableHead
+                      key={header.id}
+                      className={userColumnClasses.actions.head}
+                    >
+                      <span className={columnHeaderLabelClass}>
+                        {userColumnLabels.actions}
+                      </span>
+                    </TableHead>
+                  );
+                }
                 const sorted = header.column.getIsSorted();
                 return (
                   <TableHead
@@ -161,7 +182,7 @@ const addedOptions = ADDED_WITHIN_OPTIONS.map(({ days, label }) => ({
 }));
 
 type UserColumnFilterProps = {
-  id: UserColumnId;
+  id: UserDataColumnId;
   /** The column's applied filter value (see users-table-columns.tsx). */
   value: unknown;
   onChange: (value: unknown) => void;

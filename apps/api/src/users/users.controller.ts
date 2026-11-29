@@ -5,6 +5,8 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  Param,
+  Patch,
   Post,
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
@@ -13,10 +15,14 @@ import {
   createUserResponseSchema,
   createUserSchema,
   currentUserSchema,
+  updateUserResponseSchema,
+  updateUserSchema,
   userListResponseSchema,
   type CreateUserInput,
   type CreateUserResponse,
   type CurrentUser,
+  type UpdateUserInput,
+  type UpdateUserResponse,
   type UserListResponse,
 } from '@helpdesk/shared';
 import { Roles, Session, type UserSession } from '@thallesp/nestjs-better-auth';
@@ -50,6 +56,26 @@ export class UsersController {
   ): Promise<CreateUserResponse> {
     return createUserResponseSchema.parse({
       user: await this.users.create(body),
+    });
+  }
+
+  /**
+   * Updates a user's name and email, and their password when the body has a
+   * non-empty one. Admins only; 400 for an invalid body, 404 for an unknown
+   * id, 409 when the email belongs to another user.
+   */
+  @Patch(':id')
+  @Roles([UserRole.Admin])
+  async update(
+    @Param('id') id: string,
+    @Body({
+      schema: updateUserSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    body: UpdateUserInput,
+  ): Promise<UpdateUserResponse> {
+    return updateUserResponseSchema.parse({
+      user: await this.users.update(id, body),
     });
   }
 

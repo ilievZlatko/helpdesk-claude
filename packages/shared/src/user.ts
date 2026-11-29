@@ -67,31 +67,37 @@ export const PASSWORD_MIN_LENGTH = 8;
 /** better-auth's default `maxPasswordLength`. */
 export const PASSWORD_MAX_LENGTH = 128;
 
+const userNameSchema = z
+  .string()
+  .trim()
+  .min(USER_NAME_MIN_LENGTH, {
+    error: `Name must be at least ${USER_NAME_MIN_LENGTH} characters`,
+  })
+  .max(100, { error: 'Name must be at most 100 characters' });
+
+const userEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: 'Enter a valid email address' }));
+
+const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, {
+    error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+  })
+  .max(PASSWORD_MAX_LENGTH, {
+    error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters`,
+  });
+
 /**
  * Body of `POST /api/users` (admin only): a new agent with an initial
  * password. Used by the API to validate the request and by the web form.
  */
 export const createUserSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(USER_NAME_MIN_LENGTH, {
-      error: `Name must be at least ${USER_NAME_MIN_LENGTH} characters`,
-    })
-    .max(100, { error: 'Name must be at most 100 characters' }),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.email({ error: 'Enter a valid email address' })),
-  password: z
-    .string()
-    .min(PASSWORD_MIN_LENGTH, {
-      error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
-    })
-    .max(PASSWORD_MAX_LENGTH, {
-      error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters`,
-    }),
+  name: userNameSchema,
+  email: userEmailSchema,
+  password: passwordSchema,
 });
 
 /** What the form holds (before trimming). */
@@ -102,3 +108,26 @@ export type CreateUserInput = z.infer<typeof createUserSchema>;
 export const createUserResponseSchema = z.object({ user: userListItemSchema });
 
 export type CreateUserResponse = z.infer<typeof createUserResponseSchema>;
+
+/**
+ * Body of `PATCH /api/users/:id` (admin only): the user's name and email,
+ * and optionally a new password. A missing or empty password leaves the
+ * current one unchanged (the edit form sends its empty field as "").
+ */
+export const updateUserSchema = z.object({
+  name: userNameSchema,
+  email: userEmailSchema,
+  password: z
+    .union([z.literal(''), passwordSchema])
+    .transform((password) => password || undefined)
+    .optional(),
+});
+
+/** What the edit form holds (before trimming). */
+export type UpdateUserFormValues = z.input<typeof updateUserSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+
+/** Response of `PATCH /api/users/:id`: the updated user, as the list shows it. */
+export const updateUserResponseSchema = z.object({ user: userListItemSchema });
+
+export type UpdateUserResponse = z.infer<typeof updateUserResponseSchema>;
