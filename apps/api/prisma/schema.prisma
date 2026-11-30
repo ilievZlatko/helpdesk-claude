@@ -134,6 +134,18 @@ enum TicketCategory {
   @@map("ticket_category")
 }
 
+/// How soon a ticket needs attention. Declared from lowest to highest:
+/// Postgres sorts enums in declaration order, so ordering by priority
+/// descending puts urgent tickets first.
+enum TicketPriority {
+  low
+  normal
+  high
+  urgent
+
+  @@map("ticket_priority")
+}
+
 /// inbound: from the student (email); outbound: an agent's reply.
 enum MessageDirection {
   inbound
@@ -148,6 +160,7 @@ model Ticket {
   status         TicketStatus    @default(open)
   /// Null until the ticket is classified.
   category       TicketCategory?
+  priority       TicketPriority  @default(normal)
   requesterEmail String
   requesterName  String?
   /// The agent working on the ticket; null while it waits in the shared
@@ -159,6 +172,7 @@ model Ticket {
   messages       Message[]
 
   @@index([status])
+  @@index([priority])
   @@index([assigneeId])
   @@index([requesterEmail])
   @@index([createdAt])

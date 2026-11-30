@@ -4,4 +4,5 @@ export * from './modules/auth/auth.js';
 export * from './modules/email/inbound-email.js';
 export * from './modules/health/health.js';
 export * from './modules/tickets/ticket.js';
+export * from './modules/tickets/ticket-list.js';
 export * from './modules/users/user.js';

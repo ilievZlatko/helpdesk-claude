@@ -74,6 +74,12 @@ describe('ticketCreateInput', () => {
     });
   });
 
+  it('sets the priority, normal unless given', () => {
+    expect(input.priority).toBe('normal');
+    const sms = SEED_TICKETS.find((t) => t.key === 'two-factor-sms')!;
+    expect(ticketCreateInput(sms, agentIds, now).priority).toBe('urgent');
+  });
+
   it('assigns the ticket to the last agent who replied', () => {
     expect(input.assignee).toEqual({
       connect: { id: agentIds.get('liam.chen@example.com') },

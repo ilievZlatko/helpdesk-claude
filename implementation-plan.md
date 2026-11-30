@@ -80,18 +80,18 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 **Goal:** tickets exist and agents can browse, filter, view, and update them. Tickets are created manually or by seed data for now.
 
-- [x] 3.1 `Ticket` model: subject, status enum, category enum (nullable until classified), requester email and name, assignee (optional user; deleting a user unassigns their open and resolved tickets), timestamps
+- [x] 3.1 `Ticket` model: subject, status enum, category enum (nullable until classified), priority enum (`low | normal | high | urgent`, default `normal`), requester email and name, assignee (optional user; deleting a user unassigns their open and resolved tickets), timestamps
 - [x] 3.2 `Message` model: ticket, direction (`inbound | outbound`), body (text + HTML), author (agent or student), email headers, timestamps (the student is the sender's email; `authorId` is the agent for outbound messages)
-- [ ] 3.3 Mirror the status/category enums and ticket schemas in `packages/shared` (enums: done, `modules/tickets/ticket.ts`; ticket schemas: with the ticket endpoints)
+- [ ] 3.3 Mirror the status/category/priority enums and ticket schemas in `packages/shared` (enums and the list schemas: done, `modules/tickets/`; detail and update schemas: with 3.6/3.7)
 - [x] 3.4 Seed script with sample tickets and messages for development (`prisma/seed-tickets.ts`, part of `pnpm db:seed` when `SEED_USER_PASSWORD` is set)
-- [ ] 3.5 `GET /tickets`: pagination, filters (status, category, assignee: me / unassigned / an agent, search on subject/requester), sorting (created, updated)
+- [x] 3.5 `GET /tickets`: pagination, filters (status, priority, category incl. unclassified, assignee: me / unassigned / an agent, search on subject/requester), sorting (created, updated, priority; newest first by default)
 - [ ] 3.6 `GET /tickets/:id`: ticket with its messages
 - [ ] 3.7 `PATCH /tickets/:id`: change status, category and assignee (an active agent or admin, or none), enforcing allowed status transitions
-- [ ] 3.8 Ticket list page: TanStack Table with server-side pagination, filtering, and sorting
-- [ ] 3.9 Keep the list filters in the URL query string so filtered views can be shared and bookmarked
+- [x] 3.8 Ticket list page: TanStack Table with server-side pagination, filtering, and sorting (`/tickets`, `modules/tickets/` on the reusable `ServerDataTable`; every column sorts and filters; 10 per page; table or card view, remembered per browser)
+- [x] 3.9 Keep the list filters in the URL query string so filtered views can be shared and bookmarked
 - [ ] 3.10 Ticket detail page: message thread, requester info, status, category and assignee controls (with "Assign to me")
-- [ ] 3.11 Status and category badges (shared component)
-- [ ] 3.12 Tests: filter/sort queries, status transition rules, assignment
+- [x] 3.11 Status, priority and category badges (shared component: `modules/tickets/ticket-badges.tsx`)
+- [ ] 3.12 Tests: filter/sort queries, status transition rules, assignment (filter/sort queries: done)
 
 **Done when:** an agent can find a seeded ticket via filters, open it, read the thread, and change its status.
 
@@ -123,14 +123,14 @@ These are working assumptions, not final decisions. They can be revisited withou
 **Goal:** every new ticket is classified and summarized automatically.
 
 - [ ] 5.1 `AiModule` with an Anthropic client (`claude-opus-5-5`); API key loaded from config
-- [ ] 5.2 Define the structured output schema: `category` (enum), `summary`, `draft_reply`
+- [ ] 5.2 Define the structured output schema: `category` (enum), `priority` (enum), `summary`, `draft_reply`
 - [ ] 5.3 Write the system prompt for classification and summarization
-- [ ] 5.4 AI job: runs after a ticket is created; saves the category and summary on the ticket
+- [ ] 5.4 AI job: runs after a ticket is created; saves the category, priority and summary on the ticket
 - [ ] 5.5 Handle failures: retries, refusals, timeouts; leave the ticket unclassified rather than blocking it
 - [ ] 5.6 Log the model, token usage, and latency for each AI call (for cost tracking)
 - [ ] 5.7 Re-run the summary when new messages arrive on a ticket
 - [ ] 5.8 Show the AI summary on the ticket detail page
-- [ ] 5.9 Mark categories set by the AI vs. by an agent; agent corrections are kept
+- [ ] 5.9 Mark categories and priorities set by the AI vs. by an agent; agent corrections are kept
 - [ ] 5.10 Build a small evaluation set (around 30 sample emails with expected categories) and a script that measures classification accuracy
 
 **Done when:** a new email becomes a ticket that is categorized and summarized within seconds, and classification accuracy is measured.

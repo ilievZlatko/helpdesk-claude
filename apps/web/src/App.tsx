@@ -10,6 +10,7 @@ import { AccountPage } from '@/pages/account.page';
 import { HomePage } from '@/pages/home.page';
 import { LoginPage } from '@/pages/login.page';
 import { SettingsPage } from '@/pages/settings.page';
+import { TicketsPage } from '@/pages/tickets.page';
 import { UsersPage } from '@/pages/users.page';
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="tickets" element={<TicketsPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route element={<RequireRole roles={[UserRole.Admin]} />}>

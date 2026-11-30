@@ -6,6 +6,7 @@
 import {
   MessageDirection,
   TicketCategory,
+  TicketPriority,
   TicketStatus,
 } from '@helpdesk/shared';
 import type { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
@@ -39,6 +40,8 @@ export interface SeedTicket {
   status: TicketStatus;
   /** Null: not classified yet. */
   category: TicketCategory | null;
+  /** Defaults to normal. */
+  priority?: TicketPriority;
   /**
    * The agent working on it. Defaults to the last agent who replied; tickets
    * nobody has answered or picked up stay unassigned (in the shared queue).
@@ -56,6 +59,7 @@ const priya: AgentEmail = 'priya.nair@example.com';
 
 const { Open, Resolved, Closed } = TicketStatus;
 const { GeneralQuestion, TechnicalQuestion, RefundRequest } = TicketCategory;
+const { Low, High, Urgent } = TicketPriority;
 
 const DAY = 24;
 
@@ -66,6 +70,7 @@ export const SEED_TICKETS: readonly SeedTicket[] = [
     requester: { name: 'Hannah Becker', email: 'hannah.becker@example.com' },
     status: Open,
     category: TechnicalQuestion,
+    priority: High,
     messages: [
       {
         from: 'student',
@@ -95,6 +100,7 @@ Hannah`,
     requester: { name: 'Marcus Johnson', email: 'marcus.j@example.net' },
     status: Open,
     category: RefundRequest,
+    priority: High,
     assignee: priya,
     messages: [
       {
@@ -157,6 +163,7 @@ On Sat, Nov 28, 2026 at 10:02 AM Lumen Academy Support <${SUPPORT_ADDRESS}> wrot
     requester: { name: 'José Martínez', email: 'jose.martinez@example.com' },
     status: Resolved,
     category: GeneralQuestion,
+    priority: Low,
     messages: [
       {
         from: 'student',
@@ -241,6 +248,7 @@ Oliver`,
     requester: { name: 'Mei Lin', email: 'mei.lin@student.example.org' },
     status: Open,
     category: null,
+    priority: Low,
     messages: [
       {
         from: 'student',
@@ -258,6 +266,7 @@ Mei`,
     requester: { name: 'Kwame Asante', email: 'kwame.asante@example.com' },
     status: Open,
     category: TechnicalQuestion,
+    priority: High,
     messages: [
       {
         from: 'student',
@@ -313,6 +322,7 @@ Lumen Academy Support`,
     requester: { name: 'Lukas Novak', email: 'lukas.novak@example.org' },
     status: Open,
     category: TechnicalQuestion,
+    priority: High,
     assignee: liam,
     messages: [
       {
@@ -373,6 +383,7 @@ Lumen Academy Support`,
     requester: { name: 'Daniel Kim', email: 'daniel.kim@example.net' },
     status: Open,
     category: GeneralQuestion,
+    priority: High,
     messages: [
       {
         from: 'student',
@@ -403,6 +414,7 @@ Lumen Academy Support`,
     requester: { name: 'Grace Okoye', email: 'grace.okoye@example.com' },
     status: Resolved,
     category: RefundRequest,
+    priority: High,
     messages: [
       {
         from: 'student',
@@ -435,6 +447,7 @@ Lumen Academy Support`,
     requester: { name: 'Ravi Patel', email: 'ravi.patel@example.org' },
     status: Closed,
     category: GeneralQuestion,
+    priority: Low,
     messages: [
       {
         from: 'student',
@@ -495,6 +508,7 @@ Chloé`,
     },
     status: Open,
     category: GeneralQuestion,
+    priority: Low,
     messages: [
       {
         from: 'student',
@@ -560,6 +574,7 @@ Head of Analytics`,
     requester: { name: 'Ben Carter', email: 'ben.carter@example.com' },
     status: Open,
     category: RefundRequest,
+    priority: High,
     messages: [
       {
         from: 'student',
@@ -604,6 +619,7 @@ Lumen Academy Support`,
     requester: { name: 'Ahmed Hassan', email: 'ahmed.hassan@example.net' },
     status: Open,
     category: TechnicalQuestion,
+    priority: Urgent,
     messages: [
       {
         from: 'student',
@@ -661,6 +677,7 @@ Lumen Academy Support`,
     requester: { name: 'Yuki Tanaka', email: 'yuki.tanaka@example.com' },
     status: Open,
     category: null,
+    priority: Low,
     messages: [
       {
         from: 'student',
@@ -760,6 +777,7 @@ export function ticketCreateInput(
     subject: ticket.subject,
     status: ticket.status,
     category: ticket.category,
+    priority: ticket.priority ?? TicketPriority.Normal,
     requesterEmail: ticket.requester.email,
     requesterName: ticket.requester.name,
     ...(assigneeId && { assignee: { connect: { id: assigneeId } } }),
