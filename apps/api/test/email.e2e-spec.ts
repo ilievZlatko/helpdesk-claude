@@ -132,7 +132,7 @@ describe('Inbound email webhook (e2e)', () => {
     );
     await prisma.ticket.update({
       where: { id: ticketId! },
-      data: { status: TicketStatus.Resolved },
+      data: { status: TicketStatus.Resolved, resolvedAt: new Date() },
     });
 
     const res = await post(
@@ -151,6 +151,7 @@ describe('Inbound email webhook (e2e)', () => {
       include: { messages: { orderBy: { createdAt: 'asc' } } },
     });
     expect(ticket.status).toBe(TicketStatus.Open);
+    expect(ticket.resolvedAt).toBeNull();
     expect(ticket.messages.map((m) => m.messageId)).toEqual([
       id('thread'),
       id('thread-reply'),

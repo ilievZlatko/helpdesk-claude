@@ -18,10 +18,11 @@ import {
   AGENT,
   ORIGIN_HEADER,
   createUser,
+  expectHomeOf,
   signInViaApi,
-  uniqueEmail,
   type Credentials,
   type TestUser,
+  uniqueEmail,
 } from '../helpers/auth.ts';
 import {
   fetchUserList,
@@ -215,9 +216,7 @@ test.describe('editing a user on /users', () => {
       ).toBe(200);
       const userPage = await context.newPage();
       await userPage.goto('/');
-      await expect(
-        userPage.getByRole('heading', { name: `Welcome, ${user.name}` }),
-      ).toBeVisible();
+      await expectHomeOf(userPage, user.name);
     } finally {
       await context.close();
     }

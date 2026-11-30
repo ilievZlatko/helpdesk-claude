@@ -81,10 +81,7 @@ export function LoginForm({ onSuccess, className }: LoginFormProps) {
 
   return (
     <Card
-      className={cn(
-        'glass! w-full max-w-sm gap-5 rounded-[2rem] py-7 dark:ring-0',
-        className,
-      )}
+      className={cn('w-full max-w-sm gap-5 rounded-[2rem] py-7', className)}
     >
       <CardHeader>
         <CardTitle>

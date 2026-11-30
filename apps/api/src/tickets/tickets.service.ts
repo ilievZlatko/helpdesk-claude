@@ -110,6 +110,17 @@ export function ticketListOrderBy({
   return orderBy;
 }
 
+/**
+ * Users who can work on tickets: not deleted, and not deactivated (a ban
+ * whose expiry has passed doesn't count).
+ */
+export function activeUserWhere(now: Date): Prisma.UserWhereInput {
+  return {
+    deletedAt: null,
+    OR: [{ banned: null }, { banned: false }, { banExpires: { lte: now } }],
+  };
+}
+
 @Injectable()
 export class TicketsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
@@ -120,10 +131,7 @@ export class TicketsService {
    */
   async assignees(now = new Date()): Promise<TicketAssignee[]> {
     return this.prisma.user.findMany({
-      where: {
-        deletedAt: null,
-        OR: [{ banned: null }, { banned: false }, { banExpires: { lte: now } }],
-      },
+      where: activeUserWhere(now),
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
     });

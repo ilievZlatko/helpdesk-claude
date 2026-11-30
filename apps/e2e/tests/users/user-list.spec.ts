@@ -13,6 +13,7 @@ import {
   banUser,
   createAgent,
   createUser,
+  expectHomeOf,
   signInViaApi,
 } from '../helpers/auth.ts';
 import {
@@ -129,9 +130,7 @@ test.describe('the user list', () => {
     // Client-side navigation: the cached list must be refetched.
     const nav = page.getByRole('navigation', { name: 'Main' });
     await nav.getByRole('link', { name: 'Home' }).click();
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${ADMIN_USER.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, ADMIN_USER.name);
     const second = await createAgent(page.request, testInfo);
     await nav.getByRole('link', { name: 'Users' }).click();
 

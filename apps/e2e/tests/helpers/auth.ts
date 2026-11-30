@@ -68,6 +68,23 @@ export function loginHeading(page: Page) {
   return page.getByRole('heading', { level: 1, name: 'Welcome back' });
 }
 
+/** The home page's heading: use it to tell that the page is the dashboard. */
+export function homeHeading(page: Page) {
+  return page.getByRole('heading', { level: 1, name: 'Dashboard' });
+}
+
+/**
+ * Checks that the page shows the home page (the dashboard) signed in as the
+ * user called `name`: the greeting under the heading uses their first name.
+ */
+export async function expectHomeOf(page: Page, name: string): Promise<void> {
+  const firstName = name.split(' ')[0];
+  await expect(homeHeading(page)).toBeVisible();
+  await expect(
+    page.getByText(`Welcome back, ${firstName}. Here's how support is going.`),
+  ).toBeVisible();
+}
+
 /** Fills in and submits the login form (the page must be on /login). */
 export async function submitLoginForm(
   page: Page,

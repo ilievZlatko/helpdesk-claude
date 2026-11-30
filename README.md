@@ -2,6 +2,25 @@
 
 AI-powered ticket management system. See [project-scope.md](project-scope.md), [tech-stack.md](tech-stack.md), and [implementation-plan.md](implementation-plan.md).
 
+## Screenshots
+
+The web app follows Apple's design language with Liquid Glass, in light and dark mode. The screenshots use the dev seed data (`pnpm db:seed`).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.jpg">
+  <img alt="The dashboard: open tickets, new tickets, unassigned queue, first response and resolution times, ticket volume over 30 days, and the tickets that need attention" src="docs/screenshots/dashboard-light.jpg">
+</picture>
+
+| Tickets: cards (dark)                                                                                                        | Tickets: table (light)                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| ![The ticket list as cards in dark mode, with status, priority and category badges](docs/screenshots/tickets-cards-dark.jpg) | ![The ticket list as a table in light mode, with sorting and a filter on every column](docs/screenshots/tickets-table-light.jpg) |
+
+| Sign in (dark)                                                                                         | Sign in (light)                                                                                          |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| ![The sign-in page in dark mode: a glass panel over a dark wallpaper](docs/screenshots/login-dark.jpg) | ![The sign-in page in light mode: a glass panel over a soft wallpaper](docs/screenshots/login-light.jpg) |
+
+To refresh them, sign in as a dev agent with the seed data and capture the pages at 1600 × 1000 (2x).
+
 ## Structure
 
 ```
@@ -48,6 +67,7 @@ Open http://localhost:5173. The web dev server proxies `/api/*` to the API, so t
 - **The admin** (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) is always ensured: the seed creates it if it is missing, or gives the existing user the admin role. In production, run the seed with your own admin values.
 - **The agents** are seeded only when `SEED_USER_PASSWORD` is set. Leave it unset in production.
 - **Sample tickets** are seeded with the agents: 24 support emails for a fictional online school (`apps/api/prisma/seed-tickets.ts`), with open, resolved and closed tickets in every category (a few unclassified), threads with agent replies and attachment metadata. Student addresses use reserved `example.com/.org/.net` domains, so nothing sent from them reaches a real inbox. Re-seeding adds only missing tickets and leaves existing ones as they are.
+- **Ticket history** for the dashboard: about 180 more tickets spread over the past 90 days (`apps/api/prisma/seed-ticket-history.ts`), generated from a fixed random seed with realistic weekday and working-hour patterns, reply and resolution times by priority, and replies from the dev agents. Each run produces the same tickets (dated relative to the seed run).
 - **Production is checked at startup** (`apps/api/src/config/env.ts`): with `NODE_ENV=production` the API and the seed refuse to run if `SEED_USER_PASSWORD` is set, if `ADMIN_EMAIL` is an `@example.com` address, if `ADMIN_PASSWORD` is a published default or shorter than 16 characters, if neither `CLIENT_IP_HEADER` nor `TRUSTED_PROXIES` is set, or if the inbound email webhook credentials (`INBOUND_EMAIL_WEBHOOK_USER`, and `INBOUND_EMAIL_WEBHOOK_PASSWORD` of 24+ characters) are missing. An `https` `BETTER_AUTH_URL` requires `NODE_ENV=production`.
 - **Existing users keep their password:** seeding never resets it. To change it, update the variable, delete the user, and seed again.
 

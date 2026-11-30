@@ -9,6 +9,7 @@ TypeScript end to end, organized as a monorepo so the API and UI can share types
 | Monorepo                   | pnpm workspaces + Turborepo                                                          |
 | Frontend                   | React + Vite, Tailwind CSS, shadcn/ui, React Router, Phosphor icons                  |
 | Data fetching / tables     | TanStack Query, TanStack Table                                                       |
+| Charts                     | Recharts, through shadcn/ui's `chart` component                                      |
 | Forms                      | React Hook Form + Zod                                                                |
 | Backend                    | NestJS                                                                               |
 | Database / ORM             | PostgreSQL + Prisma                                                                  |

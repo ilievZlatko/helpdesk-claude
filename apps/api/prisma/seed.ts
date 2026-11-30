@@ -1,12 +1,14 @@
 // `pnpm db:seed`. Idempotent.
 // - Always: guarantees the admin from ADMIN_EMAIL / ADMIN_PASSWORD.
 // - Only when SEED_USER_PASSWORD is set and NODE_ENV is development or test:
-//   creates the dev agents and sample tickets (prisma/seed-tickets.ts).
+//   creates the dev agents, sample tickets (prisma/seed-tickets.ts) and
+//   90 days of ticket history for the dashboard (prisma/seed-ticket-history.ts).
 //   (validateEnv also rejects SEED_USER_PASSWORD in production.)
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { validateEnv } from '../src/config/env.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { seedTicketHistory } from './seed-ticket-history.js';
 import { seedTickets } from './seed-tickets.js';
 import { ensureAdmin, seedUsers } from './seed-users.js';
 
@@ -37,6 +39,10 @@ try {
     const tickets = await seedTickets(prisma);
     console.log(
       `tickets  ${tickets.created.length} created, ${tickets.existing.length} already there`,
+    );
+    const history = await seedTicketHistory(prisma);
+    console.log(
+      `history  ${history.created} created, ${history.existing} already there`,
     );
   } else {
     console.log(

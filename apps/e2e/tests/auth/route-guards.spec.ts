@@ -4,13 +4,14 @@ import { expect, test } from '@playwright/test';
 import {
   ADMIN_USER,
   AGENT,
+  expectHomeOf,
   loginHeading,
   signInViaApi,
   submitLoginForm,
 } from '../helpers/auth.ts';
 
 const protectedPages = [
-  { path: '/', heading: `Welcome, ${ADMIN_USER.name}` },
+  { path: '/', heading: 'Dashboard' },
   { path: '/account', heading: 'Account' },
   { path: '/settings', heading: 'Settings' },
   { path: '/users', heading: 'Users' },
@@ -53,9 +54,7 @@ test.describe('signed-out users', () => {
     await submitLoginForm(page, AGENT);
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   test('an agent sent to /login from /users ends up home, not on /users', async ({
@@ -66,9 +65,7 @@ test.describe('signed-out users', () => {
 
     await submitLoginForm(page, AGENT);
 
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
     await expect(page).toHaveURL(/\/$/);
   });
 });
@@ -80,9 +77,7 @@ test.describe('signed-in users', () => {
     await page.goto('/login');
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
     await expect(loginHeading(page)).toHaveCount(0);
   });
 
@@ -107,9 +102,7 @@ test.describe('signed-in users', () => {
     await page.goto('/no-such-page');
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 });
 
@@ -140,9 +133,7 @@ test.describe('the admin-only Users page', () => {
     await page.goto('/users');
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
     await expect(page.getByRole('heading', { name: 'Users' })).toHaveCount(0);
   });
 });

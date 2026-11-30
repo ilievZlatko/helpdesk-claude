@@ -18,6 +18,7 @@ import {
   AGENT,
   ORIGIN_HEADER,
   createUser,
+  expectHomeOf,
   loginHeading,
   signInViaApi,
   submitLoginForm,
@@ -177,9 +178,7 @@ test.describe('deleting a user on /users', () => {
       const agentPage = await context.newPage();
       await signInViaApi(agentPage.request, user);
       await agentPage.goto('/');
-      await expect(
-        agentPage.getByRole('heading', { name: `Welcome, ${user.name}` }),
-      ).toBeVisible();
+      await expectHomeOf(agentPage, user.name);
 
       await openUsersPage(page);
       await searchUsers(page, tag);

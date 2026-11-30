@@ -8,6 +8,7 @@ import {
   ADMIN_USER,
   AGENT,
   createAgent,
+  expectHomeOf,
   findUsersByEmail,
   loginHeading,
   signInViaApi,
@@ -141,9 +142,7 @@ test.describe('creating a user on /users', () => {
       await submitLoginForm(agentPage, user);
 
       await expect(agentPage).toHaveURL(/\/$/);
-      await expect(
-        agentPage.getByRole('heading', { name: `Welcome, ${user.name}` }),
-      ).toBeVisible();
+      await expectHomeOf(agentPage, user.name);
       // An agent: no link to the admin's user list.
       await expect(
         agentPage
