@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  TicketStatus,
   UserRole,
   UserStatus,
   type CreateUserInput,
@@ -192,8 +193,9 @@ export class UsersService {
   }
 
   /**
-   * Soft-deletes an agent: sets `deletedAt` and ends their sessions, in one
-   * transaction. The row stays (the email stays taken). Admins can't be
+   * Soft-deletes an agent: sets `deletedAt`, ends their sessions and puts
+   * their open and resolved tickets back in the shared queue (closed tickets
+   * keep them as assignee, for the record), in one transaction. The row stays (the email stays taken). Admins can't be
    * deleted: the role check is part of the update, so a concurrent role
    * change can't slip past it. Throws `NotFoundException` for an unknown or
    * already deleted id and `ForbiddenException` for an admin.
@@ -215,6 +217,10 @@ export class UsersService {
         throw new NotFoundException('User not found.');
       }
       await tx.session.deleteMany({ where: { userId: id } });
+      await tx.ticket.updateMany({
+        where: { assigneeId: id, status: { not: TicketStatus.Closed } },
+        data: { assigneeId: null },
+      });
     });
   }
 }

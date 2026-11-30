@@ -12,6 +12,9 @@ export const DEV_DEFAULT_PASSWORDS: readonly string[] = [
 /** Minimum admin password length in production. */
 export const PRODUCTION_ADMIN_PASSWORD_MIN = 16;
 
+/** Minimum inbound email webhook password length in production. */
+export const PRODUCTION_WEBHOOK_PASSWORD_MIN = 24;
+
 /** An IP address or CIDR range, e.g. `10.0.0.1` or `10.0.0.0/8`. */
 const ipOrCidr = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()], {
   error: 'Expected an IP address or CIDR range',
@@ -44,6 +47,12 @@ export const envSchema = z
       )
       .pipe(z.array(ipOrCidr).min(1))
       .optional(),
+    // HTTP Basic credentials the email provider (Postmark) sends with each
+    // inbound email webhook (https://user:password@host/api/webhooks/email/inbound).
+    // While either is unset the webhook rejects every request. Required in
+    // production.
+    INBOUND_EMAIL_WEBHOOK_USER: z.string().min(1).optional(),
+    INBOUND_EMAIL_WEBHOOK_PASSWORD: z.string().min(16).optional(),
     // Only used by the seed script (prisma/seed.ts) and the e2e setup.
     // The admin account the seed guarantees (required to seed).
     ADMIN_EMAIL: z.email().optional(),
@@ -92,6 +101,24 @@ export const envSchema = z
         code: 'custom',
         path: ['ADMIN_PASSWORD'],
         message: `Use a strong, non-default password in production (at least ${PRODUCTION_ADMIN_PASSWORD_MIN} characters)`,
+      });
+    }
+    if (!env.INBOUND_EMAIL_WEBHOOK_USER) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['INBOUND_EMAIL_WEBHOOK_USER'],
+        message: 'Required in production, so support email becomes tickets',
+      });
+    }
+    if (
+      !env.INBOUND_EMAIL_WEBHOOK_PASSWORD ||
+      env.INBOUND_EMAIL_WEBHOOK_PASSWORD.length <
+        PRODUCTION_WEBHOOK_PASSWORD_MIN
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['INBOUND_EMAIL_WEBHOOK_PASSWORD'],
+        message: `Required in production, at least ${PRODUCTION_WEBHOOK_PASSWORD_MIN} characters (generate with \`openssl rand -base64 32\`)`,
       });
     }
     if (!env.CLIENT_IP_HEADER && !env.TRUSTED_PROXIES) {

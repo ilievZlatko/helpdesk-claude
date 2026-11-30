@@ -199,6 +199,8 @@ jobs:
             -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
             -e BETTER_AUTH_URL=http://localhost:3000 \
             -e CLIENT_IP_HEADER=x-real-ip \
+            -e INBOUND_EMAIL_WEBHOOK_USER=postmark \
+            -e INBOUND_EMAIL_WEBHOOK_PASSWORD="$(openssl rand -base64 32)" \
             helpdesk-api:ci
           for i in $(seq 1 30); do
             curl -fsS localhost:3000/api/health && exit 0

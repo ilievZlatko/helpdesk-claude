@@ -1,4 +1,4 @@
-import { UserRole, UserStatus } from '@helpdesk/shared';
+import { TicketStatus, UserRole, UserStatus } from '@helpdesk/shared';
 import type { AuthService } from '@thallesp/nestjs-better-auth';
 import { APIError } from 'better-auth/api';
 import {
@@ -311,9 +311,11 @@ describe('UsersService.delete', () => {
   const userUpdateMany = vi.fn();
   const userFindUnique = vi.fn();
   const sessionDeleteMany = vi.fn();
+  const ticketUpdateMany = vi.fn();
   const tx = {
     user: { updateMany: userUpdateMany, findUnique: userFindUnique },
     session: { deleteMany: sessionDeleteMany },
+    ticket: { updateMany: ticketUpdateMany },
   };
   const $transaction = vi.fn((run: (client: typeof tx) => unknown) => run(tx));
   const service = new UsersService(
@@ -323,7 +325,7 @@ describe('UsersService.delete', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  it('marks an agent as deleted and ends their sessions', async () => {
+  it('marks an agent as deleted, ends their sessions and unassigns their unfinished tickets', async () => {
     userUpdateMany.mockResolvedValue({ count: 1 });
 
     await expect(service.delete('u_liam', now)).resolves.toBeUndefined();
@@ -335,6 +337,10 @@ describe('UsersService.delete', () => {
     expect(sessionDeleteMany).toHaveBeenCalledWith({
       where: { userId: 'u_liam' },
     });
+    expect(ticketUpdateMany).toHaveBeenCalledWith({
+      where: { assigneeId: 'u_liam', status: { not: TicketStatus.Closed } },
+      data: { assigneeId: null },
+    });
   });
 
   it('refuses to delete an admin', async () => {
@@ -345,6 +351,7 @@ describe('UsersService.delete', () => {
       ForbiddenException,
     );
     expect(sessionDeleteMany).not.toHaveBeenCalled();
+    expect(ticketUpdateMany).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -358,5 +365,6 @@ describe('UsersService.delete', () => {
       NotFoundException,
     );
     expect(sessionDeleteMany).not.toHaveBeenCalled();
+    expect(ticketUpdateMany).not.toHaveBeenCalled();
   });
 });

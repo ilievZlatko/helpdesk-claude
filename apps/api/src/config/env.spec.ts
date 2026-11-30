@@ -20,6 +20,8 @@ const production = {
   CLIENT_IP_HEADER: 'fly-client-ip',
   ADMIN_EMAIL: 'it-admin@acme.edu',
   ADMIN_PASSWORD: 'a-long-and-unique-passphrase',
+  INBOUND_EMAIL_WEBHOOK_USER: 'postmark',
+  INBOUND_EMAIL_WEBHOOK_PASSWORD: 'w'.repeat(32),
 };
 
 /** The paths of the issues a parse reports, e.g. ['ADMIN_PASSWORD']. */
@@ -72,6 +74,27 @@ describe('envSchema', () => {
         ...withoutSeed
       } = production;
       expect(issuePaths(withoutSeed)).toEqual([]);
+    });
+
+    it('requires the inbound email webhook credentials', () => {
+      const {
+        INBOUND_EMAIL_WEBHOOK_USER: _u,
+        INBOUND_EMAIL_WEBHOOK_PASSWORD: _p,
+        ...withoutWebhook
+      } = production;
+      expect(issuePaths(withoutWebhook)).toEqual([
+        'INBOUND_EMAIL_WEBHOOK_USER',
+        'INBOUND_EMAIL_WEBHOOK_PASSWORD',
+      ]);
+    });
+
+    it('rejects a short inbound email webhook password', () => {
+      expect(
+        issuePaths({
+          ...production,
+          INBOUND_EMAIL_WEBHOOK_PASSWORD: 'only-20-characters!!',
+        }),
+      ).toEqual(['INBOUND_EMAIL_WEBHOOK_PASSWORD']);
     });
 
     it('requires CLIENT_IP_HEADER or TRUSTED_PROXIES', () => {

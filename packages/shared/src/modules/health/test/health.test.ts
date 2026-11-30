@@ -1,4 +1,4 @@
-import { healthResponseSchema } from './health.js';
+import { healthResponseSchema } from '../health.js';
 
 describe('healthResponseSchema', () => {
   it('accepts a valid health response', () => {
