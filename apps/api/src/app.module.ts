@@ -8,6 +8,7 @@ import { isJsonOutsideInboundWebhook } from './email/inbound-body-parser.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PrismaService } from './prisma/prisma.service.js';
+import { TicketsModule } from './tickets/tickets.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -38,6 +39,7 @@ import { UsersModule } from './users/users.module.js';
     HealthModule,
     UsersModule,
     EmailModule,
+    TicketsModule,
   ],
 })
 export class AppModule {}

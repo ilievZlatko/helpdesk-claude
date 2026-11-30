@@ -1,9 +1,11 @@
 import {
   MessageDirection,
   TicketCategory,
+  TicketPriority,
   TicketStatus,
   messageDirectionSchema,
   ticketCategorySchema,
+  ticketPrioritySchema,
   ticketStatusSchema,
 } from '../ticket.js';
 
@@ -20,6 +22,16 @@ describe('ticket enums', () => {
       'refund_request',
     ]);
     expect(ticketCategorySchema.safeParse('billing').success).toBe(false);
+  });
+
+  it('lists the priorities, lowest first', () => {
+    expect(Object.values(TicketPriority)).toEqual([
+      'low',
+      'normal',
+      'high',
+      'urgent',
+    ]);
+    expect(ticketPrioritySchema.safeParse('critical').success).toBe(false);
   });
 
   it('lists the message directions', () => {

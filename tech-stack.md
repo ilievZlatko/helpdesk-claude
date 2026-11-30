@@ -102,6 +102,7 @@ Email → webhook → create ticket (status: open) → enqueue job
 
 - **Status:** `open` | `resolved` | `closed`
 - **Category:** `general_question` | `technical_question` | `refund_request`
+- **Priority:** `low` | `normal` | `high` | `urgent` (default `normal`). Declared in that order: Postgres sorts enums by declaration, so sorting by priority descending puts urgent first.
 - **Assignee:** optional; the agent working on the ticket. Unassigned tickets form the shared queue.
 
 Both are Postgres enums in Prisma and are mirrored in `packages/shared`.

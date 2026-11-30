@@ -3,6 +3,7 @@ import {
   HouseIcon,
   LifebuoyIcon,
   PowerIcon,
+  TicketIcon,
   UsersIcon,
   type Icon,
 } from '@phosphor-icons/react';
@@ -32,6 +33,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { label: 'Home', to: '/', Icon: HouseIcon },
+  { label: 'Tickets', to: '/tickets', Icon: TicketIcon },
   { label: 'Users', to: '/users', Icon: UsersIcon, roles: [UserRole.Admin] },
 ];
 

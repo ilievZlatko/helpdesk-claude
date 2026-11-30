@@ -35,6 +35,16 @@ type ColumnFilterProps<T> = {
    * `wide` gives a text box room.
    */
   width?: 'fit' | 'wide';
+  /**
+   * `icon` (default): a funnel button for a column header. `button`: an
+   * outlined button with the label, and the applied value after it
+   * (`activeLabel`), for a toolbar.
+   */
+  trigger?: 'icon' | 'button';
+  /** The applied filter in words, e.g. "Open", for the `button` trigger. */
+  activeLabel?: string;
+  /** Classes for the trigger button (e.g. to show it only on some screens). */
+  triggerClassName?: string;
   /** The filter's input, editing a draft that only counts once applied. */
   children: (
     draft: T | undefined,
@@ -54,6 +64,9 @@ export function ColumnFilter<T>({
   value,
   onChange,
   width = 'fit',
+  trigger = 'icon',
+  activeLabel,
+  triggerClassName,
   children,
 }: ColumnFilterProps<T>) {
   const [open, setOpen] = useState(false);
@@ -75,19 +88,48 @@ export function ColumnFilter<T>({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Filter by ${label}`}
-          data-active={active}
-          className={cn(
-            'size-7 text-muted-foreground hover:text-foreground',
-            active && 'text-primary hover:text-primary dark:text-blue-300',
-          )}
-        >
-          <FunnelIcon aria-hidden weight={active ? 'fill' : 'regular'} />
-        </Button>
+        {trigger === 'button' ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`Filter by ${label}`}
+            data-active={active}
+            className={cn(
+              'h-8 gap-1.5 bg-background/60 font-normal',
+              active &&
+                'border-primary/40 bg-primary/5 text-primary hover:text-primary dark:border-blue-300/40 dark:text-blue-200',
+              triggerClassName,
+            )}
+          >
+            <FunnelIcon aria-hidden weight={active ? 'fill' : 'regular'} />
+            {active && activeLabel ? (
+              <span className="flex min-w-0 items-center">
+                {label}:
+                <span className="ml-1 max-w-32 truncate font-medium">
+                  {activeLabel}
+                </span>
+              </span>
+            ) : (
+              label
+            )}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Filter by ${label}`}
+            data-active={active}
+            className={cn(
+              'size-7 text-muted-foreground hover:text-foreground',
+              active && 'text-primary hover:text-primary dark:text-blue-300',
+              triggerClassName,
+            )}
+          >
+            <FunnelIcon aria-hidden weight={active ? 'fill' : 'regular'} />
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -186,7 +228,8 @@ export function OptionsFilterInput({
       aria-label={label}
       value={value ?? ''}
       onValueChange={onChange}
-      className="gap-2"
+      // Long lists (e.g. every agent) scroll inside the panel.
+      className="max-h-72 gap-2 overflow-y-auto pr-1"
     >
       {options.map((option) => (
         <div key={option.value} className="flex items-center gap-2">

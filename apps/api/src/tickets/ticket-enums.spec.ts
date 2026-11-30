@@ -1,11 +1,13 @@
 import {
   MessageDirection,
   TicketCategory,
+  TicketPriority,
   TicketStatus,
 } from '@helpdesk/shared';
 import {
   MessageDirection as PrismaMessageDirection,
   TicketCategory as PrismaTicketCategory,
+  TicketPriority as PrismaTicketPriority,
   TicketStatus as PrismaTicketStatus,
 } from '../generated/prisma/enums.js';
 
@@ -14,9 +16,12 @@ import {
 describe.each([
   ['TicketStatus', TicketStatus, PrismaTicketStatus],
   ['TicketCategory', TicketCategory, PrismaTicketCategory],
+  ['TicketPriority', TicketPriority, PrismaTicketPriority],
   ['MessageDirection', MessageDirection, PrismaMessageDirection],
 ])('%s', (_, shared, prisma) => {
-  it('matches the Prisma enum', () => {
-    expect(Object.values(shared).sort()).toEqual(Object.values(prisma).sort());
+  // Same order too: Postgres sorts enums in declaration order (priority
+  // sorting relies on it).
+  it('matches the Prisma enum, in order', () => {
+    expect(Object.values(shared)).toEqual(Object.values(prisma));
   });
 });

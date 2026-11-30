@@ -66,14 +66,14 @@ describe('AppLayout sidebar', () => {
   it('shows agents the items they may use (no Users)', () => {
     renderLayout();
 
-    expect(sidebarLinks()).toEqual(['Home']);
+    expect(sidebarLinks()).toEqual(['Home', 'Tickets']);
   });
 
   it('shows admins the Users item, which opens the users page', async () => {
     auth.role = 'admin';
     const user = renderLayout();
 
-    expect(sidebarLinks()).toEqual(['Home', 'Users']);
+    expect(sidebarLinks()).toEqual(['Home', 'Tickets', 'Users']);
 
     await user.click(screen.getByRole('link', { name: 'Users' }));
 
