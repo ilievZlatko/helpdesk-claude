@@ -40,7 +40,7 @@ pnpm format       # Prettier
 pnpm db:up        # Postgres in Docker (docker-compose.yml), host port 5433
 pnpm db:migrate   # prisma migrate dev (create + apply a migration)
 pnpm db:generate  # regenerate the Prisma client
-pnpm db:seed      # ensure the admin (ADMIN_EMAIL/ADMIN_PASSWORD) + dev agents (SEED_USER_PASSWORD); idempotent
+pnpm db:seed      # ensure the admin (ADMIN_EMAIL/ADMIN_PASSWORD) + dev agents and sample tickets (SEED_USER_PASSWORD); idempotent
 pnpm db:studio    # Prisma Studio
 pnpm --filter @helpdesk/api test:e2e   # needs Postgres running
 pnpm e2e          # Playwright (apps/e2e): builds, resets helpdesk_test, runs; needs Postgres + `pnpm --filter @helpdesk/e2e install-browsers` once
@@ -53,7 +53,7 @@ Before calling a task done, run `pnpm lint && pnpm typecheck && pnpm test:covera
 - **TypeScript is pinned to 6.0.x** via the pnpm `catalog` in `pnpm-workspace.yaml`. Do not upgrade to TypeScript 7: it has no JS API, which the NestJS CLI needs.
 - **Shared versions:** dependencies used by several packages go in the `catalog` and are referenced as `"catalog:"`.
 - **pnpm 11 supply-chain settings:** don't add `minimumReleaseAgeExclude` entries or loosen policies to get a just-released version. Widen the version range instead. Packages with install scripts must be approved under `allowBuilds` in `pnpm-workspace.yaml`. Read a package's install script before approving it.
-- **Shared code:** schemas and types used by both apps belong in `packages/shared`, defined with Zod and exported from `src/index.ts`. It is a compiled package (`dist/`), so relative imports inside it end in `.js`.
+- **Shared code:** schemas and types used by both apps belong in `packages/shared`, defined with Zod. Like the web app, it is organized in feature modules: `src/modules/<module>/<name>.ts` (`auth`, `email`, `health`, `tickets`, `users`), with tests in the module's `test/` folder (`src/modules/<module>/test/<name>.test.ts`). `src/index.ts` is the package's only entry point and re-exports every module file, so apps always import from `@helpdesk/shared`; add new files there. It is a compiled package (`dist/`), so relative imports inside it end in `.js`.
 - **API (NestJS):**
   - ESM: relative imports end in `.js`, and there is no `__dirname` (use `import.meta.dirname`).
   - Code is organized as feature modules (`src/<feature>/<feature>.module.ts`), and all routes live under the global `/api` prefix.
@@ -78,7 +78,7 @@ Before calling a task done, run `pnpm lint && pnpm typecheck && pnpm test:covera
   - In dev, the Vite server proxies `/api` to the API, so use relative `/api/...` URLs. The proxy target defaults to `http://localhost:3000` and can be changed with `API_PROXY_TARGET` (the Playwright run uses this for `vite preview`).
   - Theme: light / dark / system via `ThemeProvider` (theme module, `src/modules/theme/`; state in `theme.ts`), which toggles the `dark` class on `<html>`. Style dark mode with theme tokens (`bg-background`, `text-muted-foreground`, …) or `dark:` variants. An inline script in `index.html` applies the saved theme before first paint; keep its storage key in sync with `THEME_STORAGE_KEY`.
   - Auth (`src/modules/auth/`) uses the better-auth React client (`auth-client.ts`): `authClient.useSession()`, `signIn.email()`, `signOut()`. Routes are declared in `src/App.tsx` with React Router; pages that need a session go under `<RequireAuth />` (routes module) inside `AppLayout` (layouts module); the login page goes under `<RequireGuest />`. Role-restricted pages go under `<RequireRole roles={[UserRole.Admin]} />` inside `<RequireAuth />` (it sends other users home); hide links to them from users without the role. This is UI only: the API enforces roles itself.
-- **Tests:** Vitest everywhere (`vi.fn()`, not `jest.fn()`). Unit tests sit next to the code (`*.spec.ts` in api, `*.test.ts` in shared), except in web modules, where they go in the module's `test/` folder (`*.test.ts(x)`). Cover changed behavior with focused tests.
+- **Tests:** Vitest everywhere (`vi.fn()`, not `jest.fn()`). Unit tests sit next to the code in api (`*.spec.ts`); in web and shared they go in the module's `test/` folder (`*.test.ts(x)`). Cover changed behavior with focused tests.
 - **Playwright (`apps/e2e`):** don't write or fix Playwright tests in the main session; delegate them to the `e2e-test-writer` agent (`.claude/agents/e2e-test-writer.md`), which holds the conventions for these tests and runs them against the isolated `helpdesk_test` database.
   - **When:** after adding or changing a user-facing flow (sign-in, user management, tickets, replies, settings), when covering a flow from `implementation-plan.md` (e.g. 9.8), and when a Playwright test fails or flakes, locally or in CI's `e2e` job.
   - **What to tell it:** the flow or page to cover; which roles can and can't use it; the expected outcome and the failure cases that matter; the files or branch that changed. For a failing test, include the test name and the error or CI log.

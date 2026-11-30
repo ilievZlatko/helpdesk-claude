@@ -33,6 +33,7 @@
     "@prisma/client": "^7.10.1",
     "@thallesp/nestjs-better-auth": "^2.8.0",
     "better-auth": "catalog:",
+    "express": "^5.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "zod": "catalog:"

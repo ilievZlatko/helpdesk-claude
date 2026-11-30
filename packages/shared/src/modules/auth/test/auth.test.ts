@@ -1,4 +1,4 @@
-import { signInSchema } from './auth.js';
+import { signInSchema } from '../auth.js';
 
 describe('signInSchema', () => {
   it('accepts an email and a password', () => {

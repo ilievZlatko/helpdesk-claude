@@ -1,12 +1,13 @@
 // `pnpm db:seed`. Idempotent.
 // - Always: guarantees the admin from ADMIN_EMAIL / ADMIN_PASSWORD.
 // - Only when SEED_USER_PASSWORD is set and NODE_ENV is development or test:
-//   creates the dev agents. (validateEnv also rejects SEED_USER_PASSWORD in
-//   production.)
+//   creates the dev agents and sample tickets (prisma/seed-tickets.ts).
+//   (validateEnv also rejects SEED_USER_PASSWORD in production.)
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { validateEnv } from '../src/config/env.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { seedTickets } from './seed-tickets.js';
 import { ensureAdmin, seedUsers } from './seed-users.js';
 
 const env = validateEnv(process.env);
@@ -32,6 +33,11 @@ try {
     );
     for (const email of created) console.log(`created  ${email}`);
     for (const email of existing) console.log(`exists   ${email}`);
+
+    const tickets = await seedTickets(prisma);
+    console.log(
+      `tickets  ${tickets.created.length} created, ${tickets.existing.length} already there`,
+    );
   } else {
     console.log(
       'SEED_USER_PASSWORD not set (or production): skipping dev users',

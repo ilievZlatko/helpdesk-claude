@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { createAuth } from './auth/auth.js';
 import { validateEnv, type Env } from './config/env.js';
+import { EmailModule } from './email/email.module.js';
+import { isJsonOutsideInboundWebhook } from './email/inbound-body-parser.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PrismaService } from './prisma/prisma.service.js';
@@ -28,10 +30,14 @@ import { UsersModule } from './users/users.module.js';
           CLIENT_IP_HEADER: config.get('CLIENT_IP_HEADER', { infer: true }),
           TRUSTED_PROXIES: config.get('TRUSTED_PROXIES', { infer: true }),
         }),
+        // The inbound email webhook has its own parser with a larger limit
+        // (EmailModule); everything else keeps the default 100 KB.
+        bodyParser: { json: { type: isJsonOutsideInboundWebhook } },
       }),
     }),
     HealthModule,
     UsersModule,
+    EmailModule,
   ],
 })
 export class AppModule {}

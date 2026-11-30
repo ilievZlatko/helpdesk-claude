@@ -8,7 +8,7 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 - **AI replies are suggestions first.** Agents review and send AI drafts. Automatic sending comes later (Phase 8), behind a setting and limited to specific categories.
 - **Status flow:** `open → resolved → closed`. A student reply to a `resolved` ticket reopens it. `closed` is final.
-- **Any agent can see and work on any ticket.** There is no assignment in the first version.
+- **Any agent can see and work on any ticket.** A ticket can be assigned to one agent (or to none: the shared queue); assignment shows who is on it but doesn't restrict access.
 - **The knowledge base is small enough to fit in the prompt with prompt caching.** No vector search for now.
 
 ---
@@ -80,18 +80,18 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 **Goal:** tickets exist and agents can browse, filter, view, and update them. Tickets are created manually or by seed data for now.
 
-- [ ] 3.1 `Ticket` model: subject, status enum, category enum (nullable until classified), requester email and name, timestamps
-- [ ] 3.2 `Message` model: ticket, direction (`inbound | outbound`), body (text + HTML), author (agent or student), email headers, timestamps
-- [ ] 3.3 Mirror the status/category enums and ticket schemas in `packages/shared`
-- [ ] 3.4 Seed script with sample tickets and messages for development
-- [ ] 3.5 `GET /tickets`: pagination, filters (status, category, search on subject/requester), sorting (created, updated)
+- [x] 3.1 `Ticket` model: subject, status enum, category enum (nullable until classified), requester email and name, assignee (optional user; deleting a user unassigns their open and resolved tickets), timestamps
+- [x] 3.2 `Message` model: ticket, direction (`inbound | outbound`), body (text + HTML), author (agent or student), email headers, timestamps (the student is the sender's email; `authorId` is the agent for outbound messages)
+- [ ] 3.3 Mirror the status/category enums and ticket schemas in `packages/shared` (enums: done, `modules/tickets/ticket.ts`; ticket schemas: with the ticket endpoints)
+- [x] 3.4 Seed script with sample tickets and messages for development (`prisma/seed-tickets.ts`, part of `pnpm db:seed` when `SEED_USER_PASSWORD` is set)
+- [ ] 3.5 `GET /tickets`: pagination, filters (status, category, assignee: me / unassigned / an agent, search on subject/requester), sorting (created, updated)
 - [ ] 3.6 `GET /tickets/:id`: ticket with its messages
-- [ ] 3.7 `PATCH /tickets/:id`: change status and category, enforcing allowed status transitions
+- [ ] 3.7 `PATCH /tickets/:id`: change status, category and assignee (an active agent or admin, or none), enforcing allowed status transitions
 - [ ] 3.8 Ticket list page: TanStack Table with server-side pagination, filtering, and sorting
 - [ ] 3.9 Keep the list filters in the URL query string so filtered views can be shared and bookmarked
-- [ ] 3.10 Ticket detail page: message thread, requester info, status and category controls
+- [ ] 3.10 Ticket detail page: message thread, requester info, status, category and assignee controls (with "Assign to me")
 - [ ] 3.11 Status and category badges (shared component)
-- [ ] 3.12 Tests: filter/sort queries, status transition rules
+- [ ] 3.12 Tests: filter/sort queries, status transition rules, assignment
 
 **Done when:** an agent can find a seeded ticket via filters, open it, read the thread, and change its status.
 
@@ -103,16 +103,16 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 - [ ] 4.1 Set up a Postmark account, a support address, and inbound forwarding to a development tunnel (e.g. ngrok)
 - [ ] 4.2 Set up pg-boss in a `JobsModule`
-- [ ] 4.3 `POST /webhooks/email/inbound`: verify the webhook, store the raw payload, enqueue a job, and return 200 immediately
-- [ ] 4.4 Inbound job: parse the email; create a new ticket or attach to an existing one using `In-Reply-To` / `References`
-- [ ] 4.5 Reopen a `resolved` ticket when the student replies
-- [ ] 4.6 Ignore duplicates (same `Message-ID`) and auto-replies (`Auto-Submitted` header, out-of-office)
-- [ ] 4.7 Store attachments as metadata only for now; downloading them comes later
+- [ ] 4.3 `POST /webhooks/email/inbound`: verify the webhook, store the raw payload, enqueue a job, and return 200 immediately (done without the queue: HTTP Basic auth, then the email is stored as a ticket message within the request; Postmark retries failures and duplicates are ignored. Move to a job with 4.2)
+- [x] 4.4 Inbound job: parse the email; create a new ticket or attach to an existing one using `In-Reply-To` / `References` (in `InboundEmailService`, run by the webhook for now; replies attach only when the sender is the ticket's requester, and a reply to a closed ticket opens a new one)
+- [x] 4.5 Reopen a `resolved` ticket when the student replies
+- [x] 4.6 Ignore duplicates (same `Message-ID`) and auto-replies (`Auto-Submitted` header, out-of-office)
+- [x] 4.7 Store attachments as metadata only for now; downloading them comes later
 - [ ] 4.8 `POST /tickets/:id/replies`: save an outbound message and enqueue sending
 - [ ] 4.9 Outbound job: send through Postmark with correct threading headers, with retries
 - [ ] 4.10 Configure SPF/DKIM for the sending domain
 - [ ] 4.11 Reply composer on the ticket detail page
-- [ ] 4.12 Tests: new email → ticket, reply → same ticket, duplicate ignored
+- [ ] 4.12 Tests: new email → ticket, reply → same ticket, duplicate ignored (inbound: done in `test/email.e2e-spec.ts`; outbound replies to come)
 
 **Done when:** an email to the support address shows up as a ticket, the agent replies from the app, the student receives it, and the student's reply lands in the same ticket.
 

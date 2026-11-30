@@ -47,8 +47,24 @@ Open http://localhost:5173. The web dev server proxies `/api/*` to the API, so t
 
 - **The admin** (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) is always ensured: the seed creates it if it is missing, or gives the existing user the admin role. In production, run the seed with your own admin values.
 - **The agents** are seeded only when `SEED_USER_PASSWORD` is set. Leave it unset in production.
-- **Production is checked at startup** (`apps/api/src/config/env.ts`): with `NODE_ENV=production` the API and the seed refuse to run if `SEED_USER_PASSWORD` is set, if `ADMIN_EMAIL` is an `@example.com` address, if `ADMIN_PASSWORD` is a published default or shorter than 16 characters, or if neither `CLIENT_IP_HEADER` nor `TRUSTED_PROXIES` is set. An `https` `BETTER_AUTH_URL` requires `NODE_ENV=production`.
+- **Sample tickets** are seeded with the agents: 24 support emails for a fictional online school (`apps/api/prisma/seed-tickets.ts`), with open, resolved and closed tickets in every category (a few unclassified), threads with agent replies and attachment metadata. Student addresses use reserved `example.com/.org/.net` domains, so nothing sent from them reaches a real inbox. Re-seeding adds only missing tickets and leaves existing ones as they are.
+- **Production is checked at startup** (`apps/api/src/config/env.ts`): with `NODE_ENV=production` the API and the seed refuse to run if `SEED_USER_PASSWORD` is set, if `ADMIN_EMAIL` is an `@example.com` address, if `ADMIN_PASSWORD` is a published default or shorter than 16 characters, if neither `CLIENT_IP_HEADER` nor `TRUSTED_PROXIES` is set, or if the inbound email webhook credentials (`INBOUND_EMAIL_WEBHOOK_USER`, and `INBOUND_EMAIL_WEBHOOK_PASSWORD` of 24+ characters) are missing. An `https` `BETTER_AUTH_URL` requires `NODE_ENV=production`.
 - **Existing users keep their password:** seeding never resets it. To change it, update the variable, delete the user, and seed again.
+
+## Inbound email
+
+Email sent to the support address becomes a ticket. Postmark receives it and POSTs it to `POST /api/webhooks/email/inbound`:
+
+- **Credentials:** Postmark has no webhook signatures, so the webhook requires HTTP Basic auth with `INBOUND_EMAIL_WEBHOOK_USER` / `INBOUND_EMAIL_WEBHOOK_PASSWORD`. Set the inbound webhook URL in Postmark to `https://<user>:<password>@<api host>/api/webhooks/email/inbound`. While the variables are unset, the webhook rejects every request.
+- **What happens to an email:** a new email opens an `open` ticket. A reply (its `In-Reply-To` / `References` name a stored message) from the ticket's requester is added to that ticket and reopens it if it was `resolved`. A reply to a `closed` ticket, or from another sender, opens a new ticket. Auto-replies, bounces and bulk mail are ignored. A redelivered email (same `Message-ID`) is stored once, so Postmark's retries are safe.
+- **Attachments** are stored as metadata only (name, type, size). The webhook accepts bodies up to 50 MB; other routes keep the 100 KB default.
+- **Try it locally:** with the dev values from `.env.example`:
+
+  ```bash
+  curl -u postmark:local-inbound-webhook-password -H 'Content-Type: application/json' \
+    -d '{"MessageID":"local-1","FromFull":{"Email":"student@example.com","Name":"Student"},"Subject":"Cannot log in","TextBody":"Help!","Headers":[]}' \
+    http://localhost:3000/api/webhooks/email/inbound
+  ```
 
 ## Scripts
 

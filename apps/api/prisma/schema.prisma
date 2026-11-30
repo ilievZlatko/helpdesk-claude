@@ -43,6 +43,10 @@ model User {
   deletedAt     DateTime?
   sessions      Session[]
   accounts      Account[]
+  /// Outbound messages (replies) this user wrote.
+  messages      Message[]
+  /// Tickets this user is assigned to work on.
+  assignedTickets Ticket[]
 
   @@map("user")
 }
@@ -105,4 +109,89 @@ model RateLimit {
   lastRequest BigInt
 
   @@map("rate_limit")
+}
+
+// ---------------------------------------------------------------------------
+// Tickets. The enums are mirrored in packages/shared (src/modules/tickets/ticket.ts); tests in
+// src/tickets/ticket-enums.spec.ts check they match.
+// ---------------------------------------------------------------------------
+
+/// open → resolved → closed. A student reply reopens a resolved ticket;
+/// closed is final.
+enum TicketStatus {
+  open
+  resolved
+  closed
+
+  @@map("ticket_status")
+}
+
+enum TicketCategory {
+  general_question
+  technical_question
+  refund_request
+
+  @@map("ticket_category")
+}
+
+/// inbound: from the student (email); outbound: an agent's reply.
+enum MessageDirection {
+  inbound
+  outbound
+
+  @@map("message_direction")
+}
+
+model Ticket {
+  id             String          @id @default(uuid(7))
+  subject        String
+  status         TicketStatus    @default(open)
+  /// Null until the ticket is classified.
+  category       TicketCategory?
+  requesterEmail String
+  requesterName  String?
+  /// The agent working on the ticket; null while it waits in the shared
+  /// queue. Deleting a user unassigns their open and resolved tickets.
+  assigneeId     String?
+  assignee       User?           @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  messages       Message[]
+
+  @@index([status])
+  @@index([assigneeId])
+  @@index([requesterEmail])
+  @@index([createdAt])
+  @@map("ticket")
+}
+
+model Message {
+  id          String           @id @default(uuid(7))
+  ticketId    String
+  ticket      Ticket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  direction   MessageDirection
+  /// The email's RFC 5322 Message-ID (with angle brackets). Unique, so a
+  /// redelivered email is stored once; also how replies find their ticket.
+  messageId   String?          @unique
+  inReplyTo   String?
+  references  String[]
+  fromEmail   String
+  fromName    String?
+  subject     String
+  textBody    String?
+  htmlBody    String?
+  /// All email headers as [{ name, value }].
+  headers     Json?
+  /// Attachment metadata only ([{ name, contentType, size }]); the content
+  /// is not stored yet.
+  attachments Json?
+  /// The agent who wrote an outbound message; null for inbound ones.
+  authorId    String?
+  author      User?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// When the email was sent (its Date header), if known.
+  sentAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([ticketId, createdAt])
+  @@map("message")
 }

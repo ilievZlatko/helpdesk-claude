@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  TicketStatus,
   UserRole,
   UserStatus,
   createUserResponseSchema,
@@ -378,6 +379,41 @@ describe('Users (e2e)', () => {
         .get(PrismaService)
         .user.findUniqueOrThrow({ where: { email: admin.email } });
       expect(stored.deletedAt).toBeNull();
+    });
+
+    it("puts the agent's unfinished tickets back in the queue", async () => {
+      const adminCookie = await signIn(admin.email, admin.password);
+      const user = await createdUser(adminCookie);
+      const prisma = app.get(PrismaService);
+      const requesterEmail = `e2e-requester-${randomUUID()}@example.com`;
+      const ticket = (status: TicketStatus) =>
+        prisma.ticket.create({
+          data: {
+            subject: `${status} ticket`,
+            status,
+            requesterEmail,
+            assigneeId: user.id,
+          },
+          select: { id: true },
+        });
+      try {
+        const open = await ticket(TicketStatus.Open);
+        const resolved = await ticket(TicketStatus.Resolved);
+        const closed = await ticket(TicketStatus.Closed);
+
+        await request(app.getHttpServer())
+          .delete(`/api/users/${user.id}`)
+          .set('Cookie', adminCookie)
+          .expect(204);
+
+        const assignee = async ({ id }: { id: string }) =>
+          (await prisma.ticket.findUniqueOrThrow({ where: { id } })).assigneeId;
+        expect(await assignee(open)).toBeNull();
+        expect(await assignee(resolved)).toBeNull();
+        expect(await assignee(closed)).toBe(user.id);
+      } finally {
+        await prisma.ticket.deleteMany({ where: { requesterEmail } });
+      }
     });
 
     it('returns 404 for an unknown user', async () => {

@@ -7,7 +7,7 @@ import {
   userListResponseSchema,
   userRoleSchema,
   userStatusSchema,
-} from './user.js';
+} from '../user.js';
 
 describe('UserRole', () => {
   it('has the admin and agent roles', () => {
