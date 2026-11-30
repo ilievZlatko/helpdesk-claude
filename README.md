@@ -2,6 +2,25 @@
 
 AI-powered ticket management system. See [project-scope.md](project-scope.md), [tech-stack.md](tech-stack.md), and [implementation-plan.md](implementation-plan.md).
 
+## Screenshots
+
+The web app follows Apple's design language with Liquid Glass, in light and dark mode. The screenshots use the dev seed data (`pnpm db:seed`).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.jpg">
+  <img alt="The dashboard: open tickets, new tickets, unassigned queue, first response and resolution times, ticket volume over 30 days, and the tickets that need attention" src="docs/screenshots/dashboard-light.jpg">
+</picture>
+
+| Tickets: cards (dark)                                                                                                        | Tickets: table (light)                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| ![The ticket list as cards in dark mode, with status, priority and category badges](docs/screenshots/tickets-cards-dark.jpg) | ![The ticket list as a table in light mode, with sorting and a filter on every column](docs/screenshots/tickets-table-light.jpg) |
+
+| Sign in (dark)                                                                                         | Sign in (light)                                                                                          |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| ![The sign-in page in dark mode: a glass panel over a dark wallpaper](docs/screenshots/login-dark.jpg) | ![The sign-in page in light mode: a glass panel over a soft wallpaper](docs/screenshots/login-light.jpg) |
+
+To refresh them, sign in as a dev agent with the seed data and capture the pages at 1600 × 1000 (2x).
+
 ## Structure
 
 ```
