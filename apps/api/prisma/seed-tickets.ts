@@ -781,6 +781,15 @@ export function ticketCreateInput(
     requesterEmail: ticket.requester.email,
     requesterName: ticket.requester.name,
     ...(assigneeId && { assignee: { connect: { id: assigneeId } } }),
+    // Resolved when the agent last answered; closed with the last message.
+    ...(ticket.status !== TicketStatus.Open && {
+      resolvedAt: at(
+        ticket.messages.findLast((m) => m.from !== 'student')!.hoursAgo,
+      ),
+    }),
+    ...(ticket.status === TicketStatus.Closed && {
+      closedAt: at(ticket.messages.at(-1)!.hoursAgo),
+    }),
     createdAt: at(ticket.messages[0]!.hoursAgo),
     updatedAt: at(ticket.messages.at(-1)!.hoursAgo),
     messages: { create: messages },

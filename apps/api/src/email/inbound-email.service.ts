@@ -98,6 +98,7 @@ export class InboundEmailService {
             updatedAt: new Date(),
             ...(ticket.status === TicketStatus.Resolved && {
               status: TicketStatus.Open,
+              resolvedAt: null,
             }),
           },
         });

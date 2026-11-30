@@ -6,6 +6,8 @@ import {
   AGENT,
   ORIGIN_HEADER,
   createAgent,
+  expectHomeOf,
+  homeHeading,
   loginHeading,
   signInViaApi,
   submitLoginForm,
@@ -26,14 +28,10 @@ test.describe('an active session', () => {
   }) => {
     await page.goto('/login');
     await submitLoginForm(page, AGENT);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
 
     await page.reload();
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
 
     const secondTab = await context.newPage();
     await secondTab.goto('/account');
@@ -76,9 +74,7 @@ test.describe('signing out', () => {
     await expect(page).toHaveURL(/\/login$/);
     await expect(loginHeading(page)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Account' })).toHaveCount(0);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toHaveCount(0);
+    await expect(homeHeading(page)).toHaveCount(0);
 
     for (const path of ['/', '/account', '/settings']) {
       await page.goto(path);
@@ -197,9 +193,7 @@ test.describe('an admin acting on a user', () => {
 
     await signInViaApi(page.request, user);
     await page.goto('/');
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${user.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, user.name);
 
     const revoke = await request.post('/api/auth/admin/revoke-user-sessions', {
       data: { userId: user.id },
@@ -212,9 +206,7 @@ test.describe('an admin acting on a user', () => {
 
     // They can sign in again.
     await submitLoginForm(page, user);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${user.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, user.name);
   });
 
   test('banning them ends their session and blocks sign-in', async ({
@@ -226,9 +218,7 @@ test.describe('an admin acting on a user', () => {
 
     await page.goto('/login');
     await submitLoginForm(page, user);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${user.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, user.name);
 
     const ban = await request.post('/api/auth/admin/ban-user', {
       data: { userId: user.id, banReason: 'e2e test' },

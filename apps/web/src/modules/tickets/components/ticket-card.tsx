@@ -14,7 +14,7 @@ export function TicketCard({ ticket }: { ticket: TicketListItem }) {
   return (
     <article
       aria-label={ticket.subject}
-      className="flex w-full flex-col gap-3 rounded-2xl bg-card p-4 text-card-foreground shadow-apple transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:shadow-apple-lg motion-reduce:hover:translate-y-0 dark:shadow-none dark:ring-1 dark:ring-white/[0.06] dark:hover:ring-white/15"
+      className="glass flex w-full flex-col gap-3 rounded-2xl p-4 text-card-foreground transition-transform duration-200 ease-out hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <TicketStatusBadge status={ticket.status} />

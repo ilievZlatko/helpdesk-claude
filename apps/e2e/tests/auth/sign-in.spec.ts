@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   ADMIN_USER,
   AGENT,
+  expectHomeOf,
   loginHeading,
   submitLoginForm,
 } from '../helpers/auth.ts';
@@ -31,18 +32,14 @@ test.describe('signing in with the login form', () => {
     await submitLoginForm(page, ADMIN_USER);
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${ADMIN_USER.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, ADMIN_USER.name);
   });
 
   test('an agent signs in and lands on home', async ({ page }) => {
     await submitLoginForm(page, AGENT);
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   test('the user menu shows who is signed in', async ({ page }) => {
@@ -60,9 +57,7 @@ test.describe('signing in with the login form', () => {
     await page.getByLabel('Password').fill(AGENT.password);
     await page.getByLabel('Password').press('Enter');
 
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   test('a wrong password is rejected without leaking it, then the right one works', async ({
@@ -85,9 +80,7 @@ test.describe('signing in with the login form', () => {
 
     await page.getByLabel('Password').fill(AGENT.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   test('an unknown email gets the same error as a wrong password', async ({
@@ -141,9 +134,7 @@ test.describe('signing in with the login form', () => {
     // Fixing the email clears the error and signs in.
     await page.getByLabel('Email').fill(AGENT.email);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   // signInSchema doesn't normalize the email; better-auth matches it
@@ -154,9 +145,7 @@ test.describe('signing in with the login form', () => {
       password: AGENT.password,
     });
 
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   // A type="email" input strips leading and trailing whitespace from its
@@ -167,9 +156,7 @@ test.describe('signing in with the login form', () => {
       password: AGENT.password,
     });
 
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   test('the button shows "Signing in…" and is disabled while the request runs', async ({
@@ -188,9 +175,7 @@ test.describe('signing in with the login form', () => {
     ).toBeDisabled();
 
     release();
-    await expect(
-      page.getByRole('heading', { name: `Welcome, ${AGENT.name}` }),
-    ).toBeVisible();
+    await expectHomeOf(page, AGENT.name);
   });
 
   test('a server error shows a generic message', async ({ page }) => {

@@ -6,7 +6,8 @@ function Card({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card"
       className={cn(
-        'flex flex-col gap-6 rounded-2xl bg-card py-6 text-card-foreground shadow-apple dark:shadow-none dark:ring-1 dark:ring-white/[0.06]',
+        // Liquid Glass, like the sidebar and toolbar: every card in the app.
+        'glass flex flex-col gap-6 rounded-2xl py-6 text-card-foreground',
         className,
       )}
       {...props}

@@ -49,9 +49,26 @@ function renderApp(path = '/') {
   );
 }
 
-function mockHealthOk() {
+/** Answers the home page's dashboard request with an empty period. */
+function mockDashboard() {
   mockApiGet().mockResolvedValue(
-    apiResponse({ status: 'ok', timestamp: new Date().toISOString() }),
+    apiResponse({
+      period: {
+        days: 30,
+        from: '2026-11-01T00:00:00.000Z',
+        to: '2026-11-30T12:00:00.000Z',
+      },
+      open: { total: 0, urgent: 0, high: 0 },
+      newTickets: { count: 0, previousCount: 0 },
+      unassigned: { count: 0, oldestCreatedAt: null },
+      firstResponse: { minutes: null, previousMinutes: null },
+      resolution: { minutes: null, previousMinutes: null },
+      volume: [],
+      backlogByPriority: [],
+      categories: [],
+      agents: [],
+      needsAttention: [],
+    }),
   );
 }
 
@@ -72,7 +89,7 @@ describe('login', () => {
   });
 
   it('signs in and shows the home page with the user in the nav bar', async () => {
-    mockHealthOk();
+    mockDashboard();
     auth.signInEmail.mockImplementation(() => {
       auth.session = maya;
       return Promise.resolve({ data: {}, error: null });
@@ -91,7 +108,7 @@ describe('login', () => {
       screen.getByRole('button', { name: 'Open user menu' }),
     ).toHaveTextContent('MT');
     expect(
-      screen.getByRole('heading', { name: 'Welcome, Maya Thompson' }),
+      screen.getByRole('heading', { level: 1, name: 'Dashboard' }),
     ).toBeInTheDocument();
     expect(auth.signInEmail).toHaveBeenCalledWith({
       email: 'maya@example.com',
@@ -100,19 +117,19 @@ describe('login', () => {
   });
 
   it('sends signed-in users away from the login page', async () => {
-    mockHealthOk();
+    mockDashboard();
     auth.session = maya;
     renderApp('/login');
 
     expect(
-      await screen.findByRole('heading', { name: 'Welcome, Maya Thompson' }),
+      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
     ).toBeInTheDocument();
   });
 });
 
 describe('sign out', () => {
   it('signs out and returns to the login page', async () => {
-    mockHealthOk();
+    mockDashboard();
     auth.session = maya;
     auth.signOut.mockImplementation(() => {
       auth.session = null;
@@ -135,18 +152,27 @@ describe('home page', () => {
     auth.session = maya;
   });
 
-  it('shows the API status when the health check succeeds', async () => {
-    mockHealthOk();
+  it('greets the user and shows the dashboard', async () => {
+    mockDashboard();
     renderApp('/');
 
-    expect(await screen.findByText('ok')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Welcome back, Maya. Here's how support is going.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: 'Key figures' }),
+    ).toBeInTheDocument();
   });
 
-  it('shows "unreachable" when the API is down', async () => {
+  it('shows an error when the dashboard cannot load', async () => {
     mockApiGet().mockRejectedValue(apiErrorResponse(503));
     renderApp('/');
 
-    expect(await screen.findByText('unreachable')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Could not load the dashboard.'),
+    ).toBeInTheDocument();
   });
 });
 
@@ -156,7 +182,7 @@ describe('account page', () => {
   });
 
   it('opens from the user menu and shows the profile', async () => {
-    mockHealthOk();
+    mockDashboard();
     const user = userEvent.setup();
     renderApp('/');
 
@@ -177,7 +203,7 @@ describe('settings page', () => {
   });
 
   it('opens from the user menu and shows Appearance', async () => {
-    mockHealthOk();
+    mockDashboard();
     const user = userEvent.setup();
     renderApp('/');
 
@@ -217,12 +243,12 @@ describe('users page', () => {
   });
 
   it('sends agents home', async () => {
-    mockHealthOk();
+    mockDashboard();
     auth.session = maya;
     renderApp('/users');
 
     expect(
-      await screen.findByRole('heading', { name: 'Welcome, Maya Thompson' }),
+      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Users' }),

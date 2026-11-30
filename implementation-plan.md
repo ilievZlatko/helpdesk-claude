@@ -161,12 +161,12 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 **Goal:** an overview of ticket volume and team performance.
 
-- [ ] 7.1 `GET /dashboard/stats`: counts by status and category, tickets created per day
-- [ ] 7.2 Response-time metrics: time to first reply, time to resolve
+- [x] 7.1 `GET /dashboard/stats`: counts by status and category, tickets created per day (`GET /api/dashboard/stats?days=7|30|90`: open backlog by priority, new tickets vs the previous period, unassigned queue, new and resolved per day, categories, team workload, tickets needing attention; tickets get `resolvedAt` / `closedAt`)
+- [x] 7.2 Response-time metrics: time to first reply, time to resolve (medians, vs the previous period)
 - [ ] 7.3 AI metrics: share of drafts sent unchanged / edited / discarded; share of tickets flagged as having no knowledge base answer
-- [ ] 7.4 Dashboard page: stat tiles and charts
-- [ ] 7.5 Date range filter
-- [ ] 7.6 Clicking a stat opens the ticket list with that filter applied
+- [x] 7.4 Dashboard page: stat tiles and charts (home page; Recharts via shadcn `chart`; each chart has a table view)
+- [ ] 7.5 Date range filter (7/30/90-day presets in the URL: done; custom range: later)
+- [x] 7.6 Clicking a stat opens the ticket list with that filter applied
 
 **Done when:** the dashboard shows accurate numbers that match the ticket list.
 

@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { createAuth } from './auth/auth.js';
 import { validateEnv, type Env } from './config/env.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { EmailModule } from './email/email.module.js';
 import { isJsonOutsideInboundWebhook } from './email/inbound-body-parser.js';
 import { HealthModule } from './health/health.module.js';
@@ -40,6 +41,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     EmailModule,
     TicketsModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}

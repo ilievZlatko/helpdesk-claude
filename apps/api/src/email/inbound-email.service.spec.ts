@@ -132,7 +132,11 @@ describe('InboundEmailService', () => {
     await service.receive(email);
     expect(tx.ticket.update).toHaveBeenCalledWith({
       where: { id: 't_1' },
-      data: { updatedAt: expect.any(Date), status: TicketStatus.Open },
+      data: {
+        updatedAt: expect.any(Date),
+        status: TicketStatus.Open,
+        resolvedAt: null,
+      },
     });
   });
 

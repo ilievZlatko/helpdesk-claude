@@ -1,8 +1,9 @@
 // Smoke test for the e2e setup: the web app is served, it reaches the API
 // through the /api proxy, and the seeded admin can sign in on the test
-// database.
+// database and see the dashboard's data.
 import { expect, test } from '@playwright/test';
 import { ADMIN } from '../env.ts';
+import { ADMIN_USER, expectHomeOf } from './helpers/auth.ts';
 
 test('the API is reachable through the web server', async ({ request }) => {
   const response = await request.get('/api/health');
@@ -10,7 +11,7 @@ test('the API is reachable through the web server', async ({ request }) => {
   expect(await response.json()).toMatchObject({ status: 'ok' });
 });
 
-test('the seeded admin signs in and sees the home page', async ({ page }) => {
+test('the seeded admin signs in and sees the dashboard', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
 
@@ -19,8 +20,14 @@ test('the seeded admin signs in and sees the home page', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await expect(page).toHaveURL(/\/$/);
+  await expectHomeOf(page, ADMIN_USER.name);
+
+  // The dashboard loads real figures from the API (GET /api/dashboard/stats).
+  const keyFigures = page.getByRole('region', { name: 'Key figures' });
   await expect(
-    page.getByRole('heading', { name: 'Welcome, Helpdesk Admin' }),
+    keyFigures.getByRole('link', { name: /^Open tickets/ }),
   ).toBeVisible();
-  await expect(page.getByText('API status: ok')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Ticket volume' }),
+  ).toBeVisible();
 });

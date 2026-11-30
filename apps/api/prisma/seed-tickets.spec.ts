@@ -74,6 +74,26 @@ describe('ticketCreateInput', () => {
     });
   });
 
+  it('leaves an open ticket unresolved', () => {
+    expect(input).not.toHaveProperty('resolvedAt');
+    expect(input).not.toHaveProperty('closedAt');
+  });
+
+  it('dates resolving and closing by the messages', () => {
+    const resolved = SEED_TICKETS.find((t) => t.key === 'certificate-name')!;
+    expect(ticketCreateInput(resolved, agentIds, now)).toMatchObject({
+      resolvedAt: new Date(now.getTime() - (5 * 24 + 18) * 3_600_000),
+    });
+    const closed = SEED_TICKETS.find((t) => t.key === 'transfer-course')!;
+    const input = ticketCreateInput(closed, agentIds, now);
+    expect(input.resolvedAt).toEqual(
+      new Date(now.getTime() - 20 * 24 * 3_600_000),
+    );
+    expect(input.closedAt).toEqual(
+      new Date(now.getTime() - 20 * 24 * 3_600_000),
+    );
+  });
+
   it('sets the priority, normal unless given', () => {
     expect(input.priority).toBe('normal');
     const sms = SEED_TICKETS.find((t) => t.key === 'two-factor-sms')!;
