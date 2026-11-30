@@ -199,11 +199,7 @@ export function ServerDataTable<TData extends RowData>({
                   ]);
                 }}
               >
-                <SelectTrigger
-                  size="sm"
-                  aria-label="Sort by"
-                  className="h-8 bg-background/60"
-                >
+                <SelectTrigger size="sm" aria-label="Sort by" className="h-8">
                   <span className="text-muted-foreground">Sort:</span>
                   <SelectValue placeholder="Choose" />
                 </SelectTrigger>
@@ -220,7 +216,6 @@ export function ServerDataTable<TData extends RowData>({
                   type="button"
                   variant="outline"
                   size="icon-sm"
-                  className="bg-background/60"
                   aria-label={
                     sorted.desc ? 'Sorted descending' : 'Sorted ascending'
                   }

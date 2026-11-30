@@ -21,18 +21,16 @@ import {
 
 const statusStyles: Record<TicketStatus, { badge: string; dot: string }> = {
   [TicketStatus.Open]: {
-    badge:
-      'border-primary/30 bg-primary/10 text-primary dark:bg-primary/20 dark:text-blue-200',
-    dot: 'bg-primary dark:bg-blue-300',
+    badge: 'bg-system-blue/12 text-label-blue dark:bg-system-blue/20',
+    dot: 'bg-system-blue',
   },
   [TicketStatus.Resolved]: {
-    badge:
-      'border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300',
-    dot: 'bg-emerald-600 dark:bg-emerald-400',
+    badge: 'bg-system-green/15 text-label-green dark:bg-system-green/18',
+    dot: 'bg-system-green',
   },
   [TicketStatus.Closed]: {
-    badge: 'border-border bg-muted text-muted-foreground',
-    dot: 'bg-slate-400',
+    badge: 'bg-fill text-muted-foreground',
+    dot: 'bg-system-gray',
   },
 };
 
@@ -40,7 +38,7 @@ const statusStyles: Record<TicketStatus, { badge: string; dot: string }> = {
 export function TicketStatusBadge({ status }: { status: TicketStatus }) {
   const style = statusStyles[status];
   return (
-    <Badge variant="outline" className={cn('gap-1.5', style.badge)}>
+    <Badge className={cn('gap-1.5', style.badge)}>
       <span aria-hidden className={cn('size-1.5 rounded-full', style.dot)} />
       {ticketStatusLabels[status]}
     </Badge>
@@ -49,21 +47,19 @@ export function TicketStatusBadge({ status }: { status: TicketStatus }) {
 
 const priorityStyles: Record<TicketPriority, { badge: string; Icon: Icon }> = {
   [TicketPriority.Urgent]: {
-    badge:
-      'border-red-600/30 bg-red-600/10 text-red-700 dark:border-red-400/30 dark:bg-red-400/15 dark:text-red-300',
+    badge: 'bg-system-red/12 text-label-red dark:bg-system-red/20',
     Icon: WarningIcon,
   },
   [TicketPriority.High]: {
-    badge:
-      'border-amber-600/30 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300',
+    badge: 'bg-system-orange/15 text-label-orange dark:bg-system-orange/18',
     Icon: ArrowUpIcon,
   },
   [TicketPriority.Normal]: {
-    badge: 'bg-secondary text-secondary-foreground',
+    badge: 'bg-fill text-foreground',
     Icon: EqualsIcon,
   },
   [TicketPriority.Low]: {
-    badge: 'border-border text-muted-foreground',
+    badge: 'bg-transparent text-muted-foreground ring-1 ring-border ring-inset',
     Icon: ArrowDownIcon,
   },
 };
@@ -79,7 +75,7 @@ export function TicketPriorityBadge({
 }) {
   const { badge, Icon } = priorityStyles[priority];
   return (
-    <Badge variant="outline" className={badge}>
+    <Badge className={badge}>
       <Icon aria-hidden weight="bold" />
       {ticketPriorityLabels[priority]}
     </Badge>
@@ -96,14 +92,14 @@ export function TicketCategoryBadge({
     return (
       <Badge
         variant="outline"
-        className="border-dashed font-normal text-muted-foreground"
+        className="border-dashed border-border font-normal text-muted-foreground"
       >
         {unclassifiedLabel}
       </Badge>
     );
   }
   return (
-    <Badge variant="outline" className="font-normal">
+    <Badge className="bg-fill font-normal text-foreground">
       {ticketCategoryLabels[category]}
     </Badge>
   );

@@ -1,7 +1,6 @@
 import { UserRole } from '@helpdesk/shared';
 import {
   HouseIcon,
-  LifebuoyIcon,
   PowerIcon,
   TicketIcon,
   UsersIcon,
@@ -22,6 +21,7 @@ import {
 } from '@/components/ui/sidebar';
 import { authClient } from '@/modules/auth/auth-client';
 import { useSignOut } from '@/modules/auth/use-sign-out';
+import { AppIcon } from '@/components/app-icon';
 
 type NavItem = {
   label: string;
@@ -57,10 +57,8 @@ export function AppSidebar() {
   );
 
   return (
-    <Sidebar
-      collapsible="icon"
-      className="border-sidebar-border backdrop-blur-xl"
-    >
+    // A floating Liquid Glass panel over the wallpaper (see `glass`).
+    <Sidebar variant="floating" collapsible="icon">
       {/* Same height as the page header (h-14), content centred, so the
           logo lines up with the header row. */}
       <SidebarHeader className="h-14 justify-center">
@@ -73,10 +71,10 @@ export function AppSidebar() {
               className="h-10 py-1 hover:bg-transparent hover:text-sidebar-foreground active:bg-transparent active:text-sidebar-foreground"
             >
               <Link to="/">
-                <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/30">
-                  <LifebuoyIcon className="size-4" aria-hidden />
+                <AppIcon />
+                <span className="text-[0.9375rem] font-semibold tracking-tight">
+                  Helpdesk
                 </span>
-                <span className="text-base font-semibold">Helpdesk</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

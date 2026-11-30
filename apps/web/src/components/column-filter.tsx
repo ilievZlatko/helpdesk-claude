@@ -12,16 +12,10 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 
 /**
- * Frosted glass, as on the login card: translucent, blurred and saturated,
- * with a light border and a soft indigo shadow. Text stays readable on it
- * (slate-900 / slate-50 rather than muted tokens).
+ * The panel is a popover of Apple's material (translucent and blurred; see
+ * `PopoverContent`). Its inputs use the regular filled style.
  */
-const glassPanelClass =
-  'border-white/70 bg-white/55 text-slate-900 shadow-2xl shadow-indigo-950/20 ring-1 ring-white/40 ring-inset backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-slate-900/55 dark:text-slate-50 dark:shadow-slate-950/60 dark:ring-white/5';
-
-/** Inputs on the glass panel: translucent off-white, like the login form's. */
-const glassInputClass =
-  'border-slate-400/30 bg-slate-50/50 shadow-[inset_0_1px_2px_rgb(15_23_42/0.06)] placeholder:text-slate-500 focus-visible:bg-white/70 dark:border-white/10 dark:bg-white/5 dark:placeholder:text-slate-400 dark:focus-visible:bg-white/10';
+const panelClass = 'rounded-xl';
 
 type ColumnFilterProps<T> = {
   /** The column's name, e.g. "Role": the button is "Filter by Role". */
@@ -96,9 +90,9 @@ export function ColumnFilter<T>({
             aria-label={`Filter by ${label}`}
             data-active={active}
             className={cn(
-              'h-8 gap-1.5 bg-background/60 font-normal',
+              'h-8 gap-1.5 font-normal',
               active &&
-                'border-primary/40 bg-primary/5 text-primary hover:text-primary dark:border-blue-300/40 dark:text-blue-200',
+                'bg-system-blue/12 text-tint hover:bg-system-blue/18 hover:text-tint',
               triggerClassName,
             )}
           >
@@ -123,7 +117,7 @@ export function ColumnFilter<T>({
             data-active={active}
             className={cn(
               'size-7 text-muted-foreground hover:text-foreground',
-              active && 'text-primary hover:text-primary dark:text-blue-300',
+              active && 'text-tint hover:text-tint',
               triggerClassName,
             )}
           >
@@ -134,7 +128,7 @@ export function ColumnFilter<T>({
       <PopoverContent
         align="end"
         className={cn(
-          glassPanelClass,
+          panelClass,
           'p-3',
           width === 'wide' ? 'w-64' : 'w-auto min-w-40',
         )}
@@ -198,7 +192,7 @@ export function TextFilterInput({
       autoFocus
       aria-label={label}
       placeholder={placeholder}
-      className={cn('h-8', glassInputClass)}
+      className="h-8"
       value={value ?? ''}
       onChange={(e) =>
         onChange(e.target.value.trim() ? e.target.value : undefined)

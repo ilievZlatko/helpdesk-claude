@@ -43,80 +43,236 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-destructive-fill: var(--destructive-fill);
+  --color-tint: var(--tint);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-segment: var(--segment);
+  --color-system-blue: var(--system-blue);
+  --color-system-green: var(--system-green);
+  --color-system-orange: var(--system-orange);
+  --color-system-red: var(--system-red);
+  --color-system-gray: var(--system-gray);
+  --color-label-blue: var(--label-blue);
+  --color-label-green: var(--label-green);
+  --color-label-orange: var(--label-orange);
+  --color-label-red: var(--label-red);
+  /* Apple's system font (SF Pro on Apple devices), then close fallbacks. */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+    'Helvetica Neue', 'Segoe UI', Roboto, system-ui, sans-serif;
 }
 
+/*
+ * Apple-style design tokens (see "Design language" in CLAUDE.md).
+ * Light: iOS grouped background (#F2F2F7) with white cards. Dark: Apple's
+ * graphite (true-black background, #1C1C1E / #2C2C2E surfaces).
+ * Blues: --primary (#0071E3) fills buttons and passes WCAG AA with white
+ * text; --tint (#0066CC / #409CFF) is the accessible blue for text and icons;
+ * --system-* are Apple's system colours for tinted fills, --label-* their
+ * AA-safe text shades.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.546 0.245 262.881); /* blue-600 */
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.623 0.214 259.815);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  /* Sidebar: translucent (blurred) over the page gradient. Light: a soft
-     gray so it stands apart from the page; dark: the navy glass. */
-  --sidebar: oklch(0.929 0.013 255.508 / 55%); /* slate-200 / 55% */
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(1 0 0 / 70%);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.869 0.022 252.894 / 60%); /* slate-300 / 60% */
-  --sidebar-ring: oklch(0.623 0.214 259.815);
+  --radius: 0.75rem;
+  --background: #f2f2f7;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: rgb(255 255 255 / 82%);
+  --popover-foreground: #1d1d1f;
+  --primary: #0071e3;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(120 120 128 / 12%);
+  --secondary-foreground: #1d1d1f;
+  --muted: #f2f2f7;
+  --muted-foreground: #6e6e73;
+  --accent: rgb(120 120 128 / 12%);
+  --accent-foreground: #1d1d1f;
+  --destructive: #d70015;
+  --destructive-fill: #d70015;
+  --border: rgb(60 60 67 / 16%);
+  --input: rgb(60 60 67 / 22%);
+  --ring: #007aff;
+  --tint: #0066cc;
+  /* Fills (iOS "tertiary/secondary system fill"): controls and hovers. */
+  --fill: rgb(120 120 128 / 12%);
+  --fill-strong: rgb(120 120 128 / 20%);
+  /* The raised segment of a segmented control. */
+  --segment: #ffffff;
+  /* Translucent "material" behind blur: header, menus, panels. */
+  --material: rgb(255 255 255 / 72%);
+  --system-blue: #007aff;
+  --system-green: #34c759;
+  --system-orange: #ff9500;
+  --system-red: #ff3b30;
+  --system-gray: #8e8e93;
+  --label-blue: #0066cc;
+  --label-green: #1d7a34;
+  --label-orange: #b25000;
+  --label-red: #d70015;
+  --chart-1: #007aff;
+  --chart-2: #34c759;
+  --chart-3: #ff9500;
+  --chart-4: #af52de;
+  --chart-5: #ff2d55;
+  /* Sidebar: macOS vibrancy, a translucent gray over the page. */
+  --sidebar: rgb(232 232 237 / 72%);
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: #0071e3;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(0 0 0 / 7%);
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: rgb(60 60 67 / 14%);
+  --sidebar-ring: #007aff;
+  /* Liquid Glass (see the glass utilities below). */
+  --glass-bg: rgb(255 255 255 / 52%);
+  --glass-thick-bg: rgb(255 255 255 / 74%);
+  --glass-sheen: rgb(255 255 255 / 55%);
+  --glass-highlight: rgb(255 255 255 / 95%);
+  --glass-lowlight: rgb(255 255 255 / 35%);
+  --glass-edge: rgb(0 0 0 / 7%);
+  --glass-shadow: rgb(0 0 0 / 10%);
+  --glass-shadow-near: rgb(0 0 0 / 6%);
 }
 
 .dark {
-  /* Navy (Tailwind slate) to match the login page, not neutral gray. */
-  --background: oklch(0.129 0.042 264.695); /* slate-950 */
-  --foreground: oklch(0.984 0.003 247.858); /* slate-50 */
-  --card: oklch(0.208 0.042 265.755); /* slate-900 */
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(
-    0.546 0.245 262.881
-  ); /* blue-600: lighter blues fail AA with white text */
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.279 0.041 260.031); /* slate-800 */
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788); /* slate-400 */
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.707 0.165 254.624);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.129 0.042 264.695 / 70%); /* slate-950 / 70% */
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.279 0.041 260.031 / 70%); /* slate-800 / 70% */
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.707 0.165 254.624);
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --card: #1c1c1e;
+  --card-foreground: #f5f5f7;
+  --popover: rgb(44 44 46 / 82%);
+  --popover-foreground: #f5f5f7;
+  /* Same fill as light: Apple's #0A84FF fails AA with white text. */
+  --primary: #0071e3;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(120 120 128 / 24%);
+  --secondary-foreground: #f5f5f7;
+  --muted: #2c2c2e;
+  --muted-foreground: #98989d;
+  --accent: rgb(120 120 128 / 24%);
+  --accent-foreground: #f5f5f7;
+  --destructive: #ff6961;
+  --destructive-fill: #d70015;
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #0a84ff;
+  --tint: #409cff;
+  --fill: rgb(120 120 128 / 24%);
+  --fill-strong: rgb(120 120 128 / 34%);
+  --segment: rgb(255 255 255 / 18%);
+  --material: rgb(30 30 32 / 72%);
+  --system-blue: #0a84ff;
+  --system-green: #30d158;
+  --system-orange: #ff9f0a;
+  --system-red: #ff453a;
+  --system-gray: #8e8e93;
+  --label-blue: #409cff;
+  --label-green: #30d158;
+  --label-orange: #ff9f0a;
+  --label-red: #ff6961;
+  --chart-1: #0a84ff;
+  --chart-2: #30d158;
+  --chart-3: #ff9f0a;
+  --chart-4: #bf5af2;
+  --chart-5: #ff375f;
+  --sidebar: rgb(44 44 46 / 78%);
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-primary: #0071e3;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 10%);
+  --sidebar-accent-foreground: #f5f5f7;
+  --sidebar-border: rgb(255 255 255 / 8%);
+  --sidebar-ring: #0a84ff;
+  --glass-bg: rgb(48 48 52 / 42%);
+  --glass-thick-bg: rgb(44 44 48 / 72%);
+  --glass-sheen: rgb(255 255 255 / 9%);
+  --glass-highlight: rgb(255 255 255 / 22%);
+  --glass-lowlight: rgb(255 255 255 / 6%);
+  --glass-edge: rgb(255 255 255 / 10%);
+  --glass-shadow: rgb(0 0 0 / 45%);
+  --glass-shadow-near: rgb(0 0 0 / 30%);
+}
+
+/*
+ * People who turn on "Reduce transparency" get solid surfaces instead of
+ * glass (the blur stays harmless underneath an opaque fill).
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: rgb(246 246 248);
+    --glass-thick-bg: rgb(255 255 255);
+    --material: rgb(246 246 248);
+  }
+  .dark {
+    --glass-bg: rgb(38 38 40);
+    --glass-thick-bg: rgb(44 44 46);
+    --material: rgb(30 30 32);
+  }
+}
+
+/*
+ * Liquid Glass: a translucent, strongly blurred and saturated surface with a
+ * soft top sheen, a bright specular rim along the top edge, a faint edge
+ * line and a floating shadow. For the navigation layer only (sidebar,
+ * toolbar controls, menus, popovers, dialogs, segmented controls), never for
+ * content. `glass` is the clear variant over the page; `glass-thick` is more
+ * opaque, for menus and dialogs that hold text.
+ */
+@utility glass {
+  background-color: var(--glass-bg);
+  background-image: linear-gradient(
+    to bottom,
+    var(--glass-sheen),
+    transparent 45%
+  );
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0.5px var(--glass-highlight),
+    inset 0 -1px 1px var(--glass-lowlight),
+    0 0 0 0.5px var(--glass-edge),
+    0 2px 6px -2px var(--glass-shadow-near),
+    0 10px 30px -6px var(--glass-shadow);
+}
+
+@utility glass-thick {
+  background-color: var(--glass-thick-bg);
+  background-image: linear-gradient(
+    to bottom,
+    var(--glass-sheen),
+    transparent 40%
+  );
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0.5px var(--glass-highlight),
+    inset 0 -1px 1px var(--glass-lowlight),
+    0 0 0 0.5px var(--glass-edge),
+    0 4px 12px -4px var(--glass-shadow-near),
+    0 20px 48px -8px var(--glass-shadow);
+}
+
+/* A translucent, blurred surface (Apple's "material"). */
+@utility material {
+  background-color: var(--material);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+/* The soft, layered shadow Apple puts under cards and panels. */
+@utility shadow-apple {
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 4%),
+    0 1px 2px rgb(0 0 0 / 4%),
+    0 4px 12px rgb(0 0 0 / 4%);
+}
+
+/* Menus, popovers and dialogs float higher. */
+@utility shadow-apple-lg {
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 8%),
+    0 8px 24px rgb(0 0 0 / 12%),
+    0 24px 48px rgb(0 0 0 / 10%);
 }
 
 /*
@@ -157,6 +313,13 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    letter-spacing: -0.006em;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
   }
 }
