@@ -22,7 +22,8 @@ export function UserAvatar({ user, colorful, className }: UserAvatarProps) {
           'font-medium',
           colorful
             ? avatarColor(user.email)
-            : 'bg-primary/10 text-primary dark:bg-primary/25 dark:text-blue-200',
+            : // Apple's monogram: a soft gray gradient with white initials.
+              'bg-linear-to-b from-[#a1a1a8] to-[#7c7c83] text-white',
         )}
       >
         {userInitials(user.name, user.email)}

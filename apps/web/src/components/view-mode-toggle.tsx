@@ -1,5 +1,4 @@
 import { RowsIcon, SquaresFourIcon, type Icon } from '@phosphor-icons/react';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { ViewMode } from '@/lib/view-mode';
 
@@ -14,7 +13,10 @@ type ViewModeToggleProps = {
   className?: string;
 };
 
-/** Two joined icon buttons that switch between table and card view. */
+/**
+ * An Apple-style segmented control that switches between table and card
+ * view: a Liquid Glass capsule with the selected segment raised inside it.
+ */
 export function ViewModeToggle({
   value,
   onChange,
@@ -25,30 +27,32 @@ export function ViewModeToggle({
       role="group"
       aria-label="View"
       className={cn(
-        'inline-flex items-center rounded-md border bg-background/60 p-0.5',
+        'glass inline-flex items-center gap-0.5 rounded-full p-1',
         className,
       )}
     >
       {VIEW_MODES.map(({ mode, label, Icon }) => {
         const selected = mode === value;
         return (
-          <Button
+          <button
             key={mode}
             type="button"
-            variant="ghost"
-            size="icon-sm"
             aria-label={label}
             aria-pressed={selected}
             title={label}
             onClick={() => onChange(mode)}
             className={cn(
-              'size-7 text-muted-foreground',
+              'flex h-8 w-10 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,box-shadow] duration-200 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/45',
               selected &&
-                'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/25 dark:text-blue-200',
+                'bg-segment text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_1px_3px_rgb(0_0_0/0.14),0_0_0_0.5px_rgb(0_0_0/0.05)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_1px_3px_rgb(0_0_0/0.4)]',
             )}
           >
-            <Icon aria-hidden weight={selected ? 'fill' : 'regular'} />
-          </Button>
+            <Icon
+              aria-hidden
+              className="size-4"
+              weight={selected ? 'fill' : 'regular'}
+            />
+          </button>
         );
       })}
     </div>

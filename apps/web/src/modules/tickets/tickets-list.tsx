@@ -215,7 +215,7 @@ function TicketCardsSkeleton() {
         {skeletonRows.map((row, i) => (
           <div
             key={i}
-            className="flex flex-col gap-3 rounded-xl border bg-card p-4"
+            className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-apple dark:shadow-none dark:ring-1 dark:ring-white/[0.06]"
           >
             <div className="flex gap-1.5">
               <Skeleton className="h-5 w-14 rounded-full" />

@@ -21,9 +21,9 @@ import { Input } from '@/components/ui/input';
 import { authClient } from './auth-client';
 import { cn } from '@/lib/utils';
 
-/** Inputs that sit "in" the frosted card: a translucent off-white, blurred, softly inset. */
+/** Inputs on the glass panel: Apple's filled fields, a little taller. */
 const glassInputClass =
-  'autofill-keep-bg h-10 border-slate-400/25 bg-slate-50/40 shadow-[inset_0_1px_2px_rgb(15_23_42/0.06)] backdrop-blur-md transition-[color,background-color,border-color,box-shadow] placeholder:text-slate-500 hover:bg-slate-50/55 focus-visible:border-primary/60 focus-visible:bg-white/60 focus-visible:ring-primary/20 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 dark:focus-visible:bg-white/10';
+  'autofill-keep-bg h-11 rounded-xl bg-black/[0.05] text-[0.9375rem] placeholder:text-black/40 focus-visible:bg-white/80 dark:bg-white/[0.08] dark:placeholder:text-white/40 dark:focus-visible:bg-white/[0.12]';
 
 function signInErrorMessage(error: { status: number; code?: string }): string {
   // better-auth's admin plugin rejects banned users with 403 BANNED_USER.
@@ -46,7 +46,7 @@ type LoginFormProps = {
 };
 
 /**
- * Email/password sign-in in a frosted-glass card: validates with the shared
+ * Email/password sign-in on a Liquid Glass panel: validates with the shared
  * `signInSchema`, signs in through better-auth, and shows field and server
  * errors.
  */
@@ -82,13 +82,13 @@ export function LoginForm({ onSuccess, className }: LoginFormProps) {
   return (
     <Card
       className={cn(
-        'w-full max-w-sm border-white/70 bg-white/45 shadow-2xl shadow-indigo-950/25 ring-1 ring-white/40 ring-inset backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-slate-900/40 dark:ring-white/5',
+        'glass! w-full max-w-sm gap-5 rounded-[2rem] py-7 dark:ring-0',
         className,
       )}
     >
       <CardHeader>
         <CardTitle>
-          <h1 className="text-lg">Welcome back</h1>
+          <h1 className="text-xl font-semibold">Welcome back</h1>
         </CardTitle>
         <CardDescription>
           Enter your email and password to sign in.
@@ -129,7 +129,12 @@ export function LoginForm({ onSuccess, className }: LoginFormProps) {
               />
               <FieldError errors={[errors.password]} />
             </Field>
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={isSubmitting}
+            >
               {isSubmitting ? 'Signing in…' : 'Sign in'}
             </Button>
           </FieldGroup>
