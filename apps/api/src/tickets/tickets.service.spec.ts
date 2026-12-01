@@ -57,11 +57,12 @@ describe('ticketListWhere', () => {
     });
   });
 
-  it('searches the subject and requester, ignoring case', () => {
+  it('searches the subject, description and requester, ignoring case', () => {
     const contains = { contains: 'refund', mode: 'insensitive' };
     expect(ticketListWhere(query({ search: 'refund' }), 'u_me')).toEqual({
       OR: [
         { subject: contains },
+        { description: contains },
         { requesterEmail: contains },
         { requesterName: contains },
       ],
@@ -175,5 +176,113 @@ describe('TicketsService.list', () => {
         take: 20,
       }),
     );
+  });
+});
+
+describe('TicketsService.findOne', () => {
+  const findUnique = vi.fn();
+  const service = new TicketsService({
+    ticket: { findUnique },
+  } as unknown as PrismaService);
+
+  const row = {
+    id: 't_1',
+    subject: 'Cannot log in',
+    description: 'The login page says my password is wrong.',
+    status: 'resolved',
+    priority: 'normal',
+    category: 'technical_question',
+    requesterEmail: 'student@example.com',
+    requesterName: null,
+    createdAt: new Date('2026-11-30T10:00:00.000Z'),
+    updatedAt: new Date('2026-11-30T12:00:00.000Z'),
+    resolvedAt: new Date('2026-11-30T12:00:00.000Z'),
+    closedAt: null,
+    assignee: null,
+    _count: { messages: 2 },
+    messages: [
+      {
+        id: 'm_1',
+        direction: 'inbound',
+        fromEmail: 'student@example.com',
+        fromName: null,
+        subject: 'Cannot log in',
+        textBody: 'The login page says my password is wrong.',
+        attachments: [
+          { name: 'screen.png', contentType: 'image/png', size: 2048 },
+        ],
+        sentAt: new Date('2026-11-30T09:59:00.000Z'),
+        createdAt: new Date('2026-11-30T10:00:00.000Z'),
+        author: null,
+      },
+      {
+        id: 'm_2',
+        direction: 'outbound',
+        fromEmail: 'support@example.com',
+        fromName: 'Support',
+        subject: 'Re: Cannot log in',
+        textBody: 'Try resetting it.',
+        attachments: null,
+        sentAt: null,
+        createdAt: new Date('2026-11-30T12:00:00.000Z'),
+        author: { id: 'u_1', name: 'Maya Thompson' },
+      },
+    ],
+  };
+
+  it('returns the ticket with its description and thread', async () => {
+    findUnique.mockResolvedValue(row);
+    await expect(service.findOne('t_1')).resolves.toEqual({
+      id: 't_1',
+      subject: 'Cannot log in',
+      description: 'The login page says my password is wrong.',
+      status: 'resolved',
+      priority: 'normal',
+      category: 'technical_question',
+      requesterEmail: 'student@example.com',
+      requesterName: null,
+      assignee: null,
+      messageCount: 2,
+      createdAt: '2026-11-30T10:00:00.000Z',
+      updatedAt: '2026-11-30T12:00:00.000Z',
+      resolvedAt: '2026-11-30T12:00:00.000Z',
+      closedAt: null,
+      messages: [
+        {
+          id: 'm_1',
+          direction: 'inbound',
+          fromEmail: 'student@example.com',
+          fromName: null,
+          subject: 'Cannot log in',
+          textBody: 'The login page says my password is wrong.',
+          attachments: [
+            { name: 'screen.png', contentType: 'image/png', size: 2048 },
+          ],
+          author: null,
+          sentAt: '2026-11-30T09:59:00.000Z',
+        },
+        {
+          id: 'm_2',
+          direction: 'outbound',
+          fromEmail: 'support@example.com',
+          fromName: 'Support',
+          subject: 'Re: Cannot log in',
+          textBody: 'Try resetting it.',
+          // Stored as null: none.
+          attachments: [],
+          author: { id: 'u_1', name: 'Maya Thompson' },
+          // No Date header: when it arrived.
+          sentAt: '2026-11-30T12:00:00.000Z',
+        },
+      ],
+    });
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 't_1' } }),
+    );
+  });
+
+  it('returns null for an unknown ticket', async () => {
+    findUnique.mockResolvedValue(null);
+    await expect(service.findOne('nope')).resolves.toBeNull();
   });
 });

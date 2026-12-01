@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { UserRole, UserStatus, type UserListItem } from '@helpdesk/shared';
 import { apiErrorResponse, apiResponse, mockApiGet } from '@/test/api-mocks';
 import { renderWithQuery } from '@/test/render-with-query';
-import { UsersPage } from './users.page';
+import { UsersPage } from '../users.page';
 
 // Stand-in for better-auth's client: a test sets `auth.session` to choose who
 // is signed in (or `null` while the session hasn't loaded).

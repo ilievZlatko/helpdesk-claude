@@ -15,7 +15,7 @@ import {
   getJson,
   patchJson,
   postJson,
-} from './api';
+} from '../api';
 
 const health = { status: 'ok', timestamp: '2026-11-28T10:00:00.000Z' };
 
