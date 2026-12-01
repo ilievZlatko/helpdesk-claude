@@ -82,7 +82,7 @@ export const ticketListQuerySchema = z.object({
       )
       .optional(),
   ),
-  /** Matches the subject, requester name or requester email. */
+  /** Matches the subject, description, requester name or requester email. */
   search: z.preprocess(
     blankToUndefined,
     z.string().trim().max(TICKET_SEARCH_MAX).optional(),

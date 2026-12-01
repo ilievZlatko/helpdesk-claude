@@ -2,7 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   InboundEmailOutcome,
   MessageDirection,
+  TICKET_DESCRIPTION_MAX,
+  TICKET_SUBJECT_MAX,
   TicketStatus,
+  truncateText,
   type InboundEmailResponse,
 } from '@helpdesk/shared';
 import { Prisma } from '../generated/prisma/client.js';
@@ -107,7 +110,13 @@ export class InboundEmailService {
 
       const created = await tx.ticket.create({
         data: {
-          subject: email.subject,
+          // The email keeps the full subject and body; the ticket's title and
+          // description are cut to fit.
+          subject: truncateText(email.subject, TICKET_SUBJECT_MAX),
+          description: truncateText(
+            email.textBody ?? '',
+            TICKET_DESCRIPTION_MAX,
+          ),
           requesterEmail: email.fromEmail,
           requesterName: email.fromName,
           messages: { create: message },

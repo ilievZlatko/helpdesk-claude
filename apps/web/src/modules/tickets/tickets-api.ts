@@ -1,8 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   ticketAssigneesResponseSchema,
+  ticketDetailSchema,
   ticketListResponseSchema,
   type TicketAssignee,
+  type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
 } from '@helpdesk/shared';
@@ -49,5 +51,18 @@ export function useTicketAssignees() {
     queryFn: fetchTicketAssignees,
     // Changes rarely; no need to refetch on every visit.
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** `GET /api/tickets/:id`: one ticket with its description and thread. */
+export function fetchTicket(id: string): Promise<TicketDetail> {
+  return getJson(`/api/tickets/${encodeURIComponent(id)}`, ticketDetailSchema);
+}
+
+/** One ticket with its thread (the ticket detail page). */
+export function useTicket(id: string) {
+  return useQuery({
+    queryKey: [...ticketsQueryKey, 'detail', id],
+    queryFn: () => fetchTicket(id),
   });
 }

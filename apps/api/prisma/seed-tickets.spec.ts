@@ -1,4 +1,8 @@
-import { MessageDirection, TicketStatus } from '@helpdesk/shared';
+import {
+  MessageDirection,
+  TICKET_SUBJECT_MAX,
+  TicketStatus,
+} from '@helpdesk/shared';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import {
   SEED_TICKETS,
@@ -40,6 +44,16 @@ describe('ticketCreateInput', () => {
   const thread = SEED_TICKETS.find((t) => t.key === 'video-buffering')!;
   const input = ticketCreateInput(thread, agentIds, now);
   const messages = input.messages!.create as Record<string, unknown>[];
+
+  it("describes the ticket with the student's first email", () => {
+    expect(input.description).toBe(thread.messages[0]!.text);
+  });
+
+  it('keeps every seeded subject within the limit', () => {
+    for (const ticket of SEED_TICKETS) {
+      expect(ticket.subject.length).toBeLessThanOrEqual(TICKET_SUBJECT_MAX);
+    }
+  });
 
   it('dates the ticket by its first and last messages', () => {
     expect(input.createdAt).toEqual(new Date('2026-11-28T08:00:00.000Z'));

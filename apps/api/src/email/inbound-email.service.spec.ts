@@ -1,4 +1,9 @@
-import { InboundEmailOutcome, TicketStatus } from '@helpdesk/shared';
+import {
+  InboundEmailOutcome,
+  TICKET_DESCRIPTION_MAX,
+  TICKET_SUBJECT_MAX,
+  TicketStatus,
+} from '@helpdesk/shared';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { InboundEmail } from './inbound-email.js';
@@ -76,6 +81,7 @@ describe('InboundEmailService', () => {
     expect(tx.ticket.create).toHaveBeenCalledWith({
       data: {
         subject: 'Re: Cannot log in',
+        description: 'Still broken',
         requesterEmail: 'student@uni.edu',
         requesterName: 'Alan Turing',
         messages: {
@@ -88,6 +94,34 @@ describe('InboundEmailService', () => {
       },
       select: { id: true },
     });
+  });
+
+  it('cuts a long subject and body to fit the ticket, keeping the email whole', async () => {
+    const subject = `Help ${'x'.repeat(300)}`;
+    const textBody = 'y'.repeat(TICKET_DESCRIPTION_MAX + 10);
+    await service.receive({
+      ...email,
+      inReplyTo: null,
+      references: [],
+      subject,
+      textBody,
+    });
+    const { data } = tx.ticket.create.mock.calls[0]![0];
+    expect(data.subject).toHaveLength(TICKET_SUBJECT_MAX);
+    expect(data.subject).toMatch(/^Help x+…$/);
+    expect(data.description).toHaveLength(TICKET_DESCRIPTION_MAX);
+    expect(data.messages.create).toMatchObject({ subject, textBody });
+  });
+
+  it('gives an HTML-only email an empty description', async () => {
+    await service.receive({
+      ...email,
+      inReplyTo: null,
+      references: [],
+      textBody: null,
+      htmlBody: '<p>Hi</p>',
+    });
+    expect(tx.ticket.create.mock.calls[0]![0].data.description).toBe('');
   });
 
   it("looks up the thread among the sender's tickets", async () => {

@@ -6,6 +6,7 @@ import {
   TicketPriority,
   TicketStatus,
   ticketAssigneesResponseSchema,
+  ticketDetailSchema,
   ticketListResponseSchema,
 } from '@helpdesk/shared';
 import request from 'supertest';
@@ -115,6 +116,7 @@ describe('Tickets (e2e)', () => {
       await prisma.ticket.create({
         data: {
           subject: `${f.key} ${run}`,
+          description: `Details for ticket ${f.key}-${run}`,
           status: f.status,
           priority: f.priority,
           category: f.category,
@@ -226,6 +228,49 @@ describe('Tickets (e2e)', () => {
     expect(
       keys(await list({ search: `student-c${domain}`.toUpperCase() })),
     ).toEqual(['c']);
+  });
+
+  it('searches descriptions', async () => {
+    expect(keys(await list({ search: `ticket d-${run}` }))).toEqual(['d']);
+  });
+
+  describe('GET /api/tickets/:id', () => {
+    it('returns the ticket with its description and thread', async () => {
+      const { tickets } = await list({ search: `ticket c-${run}` });
+      const res = await request(app.getHttpServer())
+        .get(`/api/tickets/${tickets[0]!.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      const ticket = ticketDetailSchema.parse(res.body);
+      expect(ticket).toMatchObject({
+        subject: `c ${run}`,
+        description: `Details for ticket c-${run}`,
+        assignee: { id: agentId },
+        messageCount: 1,
+      });
+      expect(ticket.messages).toEqual([
+        expect.objectContaining({
+          direction: 'inbound',
+          fromEmail: `student-c${domain}`,
+          textBody: 'Hello',
+          attachments: [],
+          author: null,
+        }),
+      ]);
+    });
+
+    it('returns 404 for an unknown ticket', async () => {
+      await request(app.getHttpServer())
+        .get('/api/tickets/00000000-0000-7000-8000-000000000000')
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
+    it('returns 401 without a session', async () => {
+      await request(app.getHttpServer())
+        .get('/api/tickets/00000000-0000-7000-8000-000000000000')
+        .expect(401);
+    });
   });
 });
 

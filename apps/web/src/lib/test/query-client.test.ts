@@ -1,6 +1,6 @@
 import { apiNetworkError } from '@/test/api-mocks';
-import { HttpError, InvalidResponseError } from './api';
-import { shouldRetry } from './query-client';
+import { HttpError, InvalidResponseError } from '../api';
+import { shouldRetry } from '../query-client';
 
 describe('shouldRetry', () => {
   it.each([400, 401, 403, 404, 422])('does not retry a %i', (status) => {

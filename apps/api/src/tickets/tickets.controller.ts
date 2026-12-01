@@ -2,14 +2,19 @@ import {
   Controller,
   Get,
   Inject,
+  NotFoundException,
+  Param,
   Query,
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
 import {
   ticketAssigneesResponseSchema,
+  ticketDetailSchema,
+  ticketIdSchema,
   ticketListQuerySchema,
   ticketListResponseSchema,
   type TicketAssigneesResponse,
+  type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
 } from '@helpdesk/shared';
@@ -51,5 +56,22 @@ export class TicketsController {
     return ticketListResponseSchema.parse(
       await this.tickets.list(query, session.user.id),
     );
+  }
+
+  /**
+   * One ticket with its description and email thread (oldest first), for
+   * any signed-in user. 404 if there's no such ticket.
+   */
+  @Get(':id')
+  async findOne(
+    @Param('id', {
+      schema: ticketIdSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    id: string,
+  ): Promise<TicketDetail> {
+    const ticket = await this.tickets.findOne(id);
+    if (!ticket) throw new NotFoundException('Ticket not found');
+    return ticketDetailSchema.parse(ticket);
   }
 }

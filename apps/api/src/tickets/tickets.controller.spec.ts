@@ -1,4 +1,5 @@
-import { ticketListQuerySchema } from '@helpdesk/shared';
+import { NotFoundException } from '@nestjs/common';
+import { ticketListQuerySchema, type TicketDetail } from '@helpdesk/shared';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Auth } from '../auth/auth.js';
 import { TicketsController } from './tickets.controller.js';
@@ -29,5 +30,38 @@ describe('TicketsController', () => {
     await expect(controller.assignees()).resolves.toEqual({
       assignees: [{ id: 'u_1', name: 'Maya' }],
     });
+  });
+
+  it('returns one ticket', async () => {
+    const ticket: TicketDetail = {
+      id: 't_1',
+      subject: 'Cannot log in',
+      description: 'Details',
+      status: 'open',
+      priority: 'normal',
+      category: null,
+      requesterEmail: 'student@example.com',
+      requesterName: null,
+      assignee: null,
+      messageCount: 0,
+      createdAt: '2026-11-30T10:00:00.000Z',
+      updatedAt: '2026-11-30T10:00:00.000Z',
+      resolvedAt: null,
+      closedAt: null,
+      messages: [],
+    };
+    const findOne = vi.fn().mockResolvedValue(ticket);
+    const controller = new TicketsController({
+      findOne,
+    } as unknown as TicketsService);
+    await expect(controller.findOne('t_1')).resolves.toEqual(ticket);
+    expect(findOne).toHaveBeenCalledWith('t_1');
+  });
+
+  it('answers 404 for an unknown ticket', async () => {
+    const controller = new TicketsController({
+      findOne: vi.fn().mockResolvedValue(null),
+    } as unknown as TicketsService);
+    await expect(controller.findOne('nope')).rejects.toThrow(NotFoundException);
   });
 });

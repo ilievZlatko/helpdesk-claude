@@ -1,9 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import {
   AssigneeFilter,
   TicketSortField,
   UNCLASSIFIED,
+  messageAttachmentSchema,
   type TicketAssignee,
+  type TicketDetail,
   type TicketListItem,
   type TicketListQuery,
   type TicketListResponse,
@@ -41,6 +44,65 @@ function toListItem({
   };
 }
 
+const detailSelect = {
+  ...listItemSelect,
+  description: true,
+  resolvedAt: true,
+  closedAt: true,
+  messages: {
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      direction: true,
+      fromEmail: true,
+      fromName: true,
+      subject: true,
+      textBody: true,
+      attachments: true,
+      sentAt: true,
+      createdAt: true,
+      author: { select: { id: true, name: true } },
+    },
+  },
+} satisfies Prisma.TicketSelect;
+
+type DetailRow = Prisma.TicketGetPayload<{ select: typeof detailSelect }>;
+
+const attachmentsSchema = z.array(messageAttachmentSchema);
+
+/**
+ * The stored attachment metadata; anything that isn't the expected shape
+ * (e.g. rows from before it was stored) counts as none.
+ */
+function toAttachments(value: Prisma.JsonValue | null) {
+  const parsed = attachmentsSchema.safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+/** A ticket row with its thread as `TicketDetail`. */
+export function toDetail({
+  messages,
+  description,
+  resolvedAt,
+  closedAt,
+  ...ticket
+}: DetailRow): TicketDetail {
+  return {
+    ...toListItem(ticket),
+    description,
+    resolvedAt: resolvedAt?.toISOString() ?? null,
+    closedAt: closedAt?.toISOString() ?? null,
+    messages: messages.map(
+      ({ attachments, sentAt, createdAt, ...message }) => ({
+        ...message,
+        attachments: toAttachments(attachments),
+        // The Date header when the email had one, else when it arrived.
+        sentAt: (sentAt ?? createdAt).toISOString(),
+      }),
+    ),
+  };
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -72,6 +134,7 @@ export function ticketListWhere(
     const contains = { contains: search, mode: 'insensitive' } as const;
     where.OR = [
       { subject: contains },
+      { description: contains },
       { requesterEmail: contains },
       { requesterName: contains },
     ];
@@ -159,5 +222,14 @@ export class TicketsService {
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  /** One ticket with its thread (oldest first), or null if there's none. */
+  async findOne(id: string): Promise<TicketDetail | null> {
+    const row = await this.prisma.ticket.findUnique({
+      where: { id },
+      select: detailSelect,
+    });
+    return row && toDetail(row);
   }
 }

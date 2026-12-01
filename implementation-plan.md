@@ -82,14 +82,14 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 - [x] 3.1 `Ticket` model: subject, status enum, category enum (nullable until classified), priority enum (`low | normal | high | urgent`, default `normal`), requester email and name, assignee (optional user; deleting a user unassigns their open and resolved tickets), timestamps
 - [x] 3.2 `Message` model: ticket, direction (`inbound | outbound`), body (text + HTML), author (agent or student), email headers, timestamps (the student is the sender's email; `authorId` is the agent for outbound messages)
-- [ ] 3.3 Mirror the status/category/priority enums and ticket schemas in `packages/shared` (enums and the list schemas: done, `modules/tickets/`; detail and update schemas: with 3.6/3.7)
+- [ ] 3.3 Mirror the status/category/priority enums and ticket schemas in `packages/shared` (enums and the list schemas: done, `modules/tickets/`; detail schema: done, `ticket-detail.ts`; update schema: with 3.7)
 - [x] 3.4 Seed script with sample tickets and messages for development (`prisma/seed-tickets.ts`, part of `pnpm db:seed` when `SEED_USER_PASSWORD` is set)
 - [x] 3.5 `GET /tickets`: pagination, filters (status, priority, category incl. unclassified, assignee: me / unassigned / an agent, search on subject/requester), sorting (created, updated, priority; newest first by default)
-- [ ] 3.6 `GET /tickets/:id`: ticket with its messages
+- [x] 3.6 `GET /tickets/:id`: ticket with its messages (and its description: tickets have a `description` besides the subject, capped at 200 characters; from email it is the first email's text)
 - [ ] 3.7 `PATCH /tickets/:id`: change status, category and assignee (an active agent or admin, or none), enforcing allowed status transitions
 - [x] 3.8 Ticket list page: TanStack Table with server-side pagination, filtering, and sorting (`/tickets`, `modules/tickets/` on the reusable `ServerDataTable`; every column sorts and filters; 10 per page; table or card view, remembered per browser)
 - [x] 3.9 Keep the list filters in the URL query string so filtered views can be shared and bookmarked
-- [ ] 3.10 Ticket detail page: message thread, requester info, status, category and assignee controls (with "Assign to me")
+- [ ] 3.10 Ticket detail page: message thread, requester info, status, category and assignee controls (with "Assign to me") (page, description, thread and details: done at `/tickets/:id`, opened from the subject in the list; controls: with 3.7)
 - [x] 3.11 Status, priority and category badges (shared component: `modules/tickets/ticket-badges.tsx`)
 - [ ] 3.12 Tests: filter/sort queries, status transition rules, assignment (filter/sort queries: done)
 

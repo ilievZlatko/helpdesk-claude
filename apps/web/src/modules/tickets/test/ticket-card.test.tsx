@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { TicketListItem } from '@helpdesk/shared';
+import { MemoryRouter } from 'react-router';
 import { TicketCard } from '../components/ticket-card';
 
 const ticket: TicketListItem = {
@@ -16,9 +17,17 @@ const ticket: TicketListItem = {
   updatedAt: new Date().toISOString(),
 };
 
+function renderCard(card: TicketListItem) {
+  return render(
+    <MemoryRouter initialEntries={['/tickets?status=open']}>
+      <TicketCard ticket={card} />
+    </MemoryRouter>,
+  );
+}
+
 describe('TicketCard', () => {
   it('shows the ticket at a glance', () => {
-    render(<TicketCard ticket={ticket} />);
+    renderCard(ticket);
     const card = screen.getByRole('article', { name: ticket.subject });
     expect(card).toHaveTextContent('Open');
     expect(card).toHaveTextContent('High');
@@ -30,22 +39,26 @@ describe('TicketCard', () => {
   });
 
   it('handles a ticket without requester name or assignee', () => {
-    render(
-      <TicketCard
-        ticket={{
-          ...ticket,
-          requesterName: null,
-          assignee: null,
-          category: null,
-          messageCount: 1,
-        }}
-      />,
-    );
+    renderCard({
+      ...ticket,
+      requesterName: null,
+      assignee: null,
+      category: null,
+      messageCount: 1,
+    });
     const card = screen.getByRole('article');
     expect(card).toHaveTextContent('marcus.j@example.net');
     expect(card).not.toHaveTextContent('<');
     expect(card).toHaveTextContent('Unassigned');
     expect(card).toHaveTextContent('Unclassified');
     expect(card).toHaveTextContent('1 message');
+  });
+
+  it("links the subject to the ticket's page", () => {
+    renderCard(ticket);
+    expect(screen.getByRole('link', { name: ticket.subject })).toHaveAttribute(
+      'href',
+      '/tickets/t_1',
+    );
   });
 });

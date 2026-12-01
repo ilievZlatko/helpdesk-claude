@@ -23,6 +23,7 @@ import {
   ticketPriorityLabels,
   ticketStatusLabels,
 } from '../ticket-labels';
+import { TicketLink } from '../ticket-link';
 import type { TicketColumnId } from '../ticket-list-params';
 import {
   numericOptionsFilter,
@@ -137,7 +138,12 @@ export function ticketColumns(
         const ticket = row.original;
         return (
           <div className="min-w-0">
-            <div className="truncate font-medium">{ticket.subject}</div>
+            <TicketLink
+              ticketId={ticket.id}
+              className="block truncate rounded-sm font-medium outline-none hover:text-tint hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/45"
+            >
+              {ticket.subject}
+            </TicketLink>
             <div className="truncate text-muted-foreground">
               {ticket.requesterName ? (
                 <>

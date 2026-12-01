@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { apiResponse, mockApiGet } from '@/test/api-mocks';
 import { renderWithQuery } from '@/test/render-with-query';
 import { TICKETS_VIEW_STORAGE_KEY } from '@/modules/tickets/tickets-view';
-import { TicketsPage } from './tickets.page';
+import { TicketsPage } from '../tickets.page';
 
 vi.mock('@/modules/auth/auth-client', () => ({
   authClient: {

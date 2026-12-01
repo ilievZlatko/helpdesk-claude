@@ -6,7 +6,9 @@
 // and totals back from the API with the same query, so they keep working if
 // other tests add tickets later.
 import {
+  ticketDetailSchema,
   ticketListResponseSchema,
+  type TicketDetail,
   type TicketListQueryInput,
   type TicketListResponse,
 } from '@helpdesk/shared';
@@ -29,6 +31,16 @@ export async function fetchTickets(
   });
   expect(response.status(), 'GET /api/tickets').toBe(200);
   return ticketListResponseSchema.parse(await response.json());
+}
+
+/** `GET /api/tickets/:id` as the signed-in user, parsed. */
+export async function fetchTicket(
+  request: APIRequestContext,
+  id: string,
+): Promise<TicketDetail> {
+  const response = await request.get(`/api/tickets/${encodeURIComponent(id)}`);
+  expect(response.status(), `GET /api/tickets/${id}`).toBe(200);
+  return ticketDetailSchema.parse(await response.json());
 }
 
 /** The subjects of a page from `fetchTickets`, in order. */
