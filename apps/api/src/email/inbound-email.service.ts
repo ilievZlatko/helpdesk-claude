@@ -2,7 +2,6 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   InboundEmailOutcome,
   MessageDirection,
-  TICKET_DESCRIPTION_MAX,
   TICKET_SUBJECT_MAX,
   TicketStatus,
   truncateText,
@@ -110,13 +109,8 @@ export class InboundEmailService {
 
       const created = await tx.ticket.create({
         data: {
-          // The email keeps the full subject and body; the ticket's title and
-          // description are cut to fit.
+          // The email keeps the full subject; the ticket's is cut to fit.
           subject: truncateText(email.subject, TICKET_SUBJECT_MAX),
-          description: truncateText(
-            email.textBody ?? '',
-            TICKET_DESCRIPTION_MAX,
-          ),
           requesterEmail: email.fromEmail,
           requesterName: email.fromName,
           messages: { create: message },

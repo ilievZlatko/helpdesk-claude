@@ -1,6 +1,8 @@
 import {
+  canChangeStatus,
   ticketDetailSchema,
   ticketIdSchema,
+  ticketUpdateSchema,
   truncateText,
 } from '../ticket-detail.js';
 
@@ -32,7 +34,6 @@ describe('ticketDetailSchema', () => {
   const detail = {
     id: 't_1',
     subject: 'Charged twice',
-    description: 'I was charged twice this month.',
     status: 'resolved',
     priority: 'high',
     category: null,
@@ -76,15 +77,52 @@ describe('ticketDetailSchema', () => {
     expect(ticketDetailSchema.parse(detail)).toEqual(detail);
   });
 
-  it('requires a description', () => {
-    const { description: _, ...rest } = detail;
-    expect(ticketDetailSchema.safeParse(rest).success).toBe(false);
-  });
-
   it('rejects an unknown message direction', () => {
     const messages = [{ ...detail.messages[0], direction: 'sideways' }];
     expect(ticketDetailSchema.safeParse({ ...detail, messages }).success).toBe(
       false,
     );
+  });
+});
+
+describe('ticketUpdateSchema', () => {
+  it('takes any of the fields', () => {
+    expect(ticketUpdateSchema.parse({ assigneeId: ' u_1 ' })).toEqual({
+      assigneeId: 'u_1',
+    });
+    expect(ticketUpdateSchema.parse({ assigneeId: null })).toEqual({
+      assigneeId: null,
+    });
+    expect(
+      ticketUpdateSchema.parse({
+        status: 'resolved',
+        category: 'refund_request',
+      }),
+    ).toEqual({ status: 'resolved', category: 'refund_request' });
+  });
+
+  it.each([
+    {},
+    { assigneeId: '' },
+    { assigneeId: 5 },
+    { status: 'pending' },
+    { category: null },
+    { category: 'unclassified' },
+  ])('rejects %o', (body) => {
+    expect(ticketUpdateSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('canChangeStatus', () => {
+  it.each([
+    ['open', 'resolved', true],
+    ['open', 'closed', true],
+    ['resolved', 'open', true],
+    ['resolved', 'closed', true],
+    ['closed', 'open', false],
+    ['closed', 'resolved', false],
+    ['open', 'open', false],
+  ] as const)('%s → %s: %s', (from, to, allowed) => {
+    expect(canChangeStatus(from, to)).toBe(allowed);
   });
 });

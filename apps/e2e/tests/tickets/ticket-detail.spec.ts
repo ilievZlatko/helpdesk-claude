@@ -1,6 +1,7 @@
 // The ticket detail page (/tickets/:ticketId), end to end: opening a ticket
 // from a filtered list, the real ticket and thread from the API, and the way
-// back to the same list. Rendering states, formatting, the details card and
+// back to the same list. The first email (the one that describes the
+// problem) shows its text from the API. Rendering states, formatting, the details card and
 // the back-link logic are covered by the web unit tests
 // (apps/web/src/modules/tickets/test/ticket-detail.test.tsx,
 // ticket-link.test.tsx) and GET /api/tickets/:id (404, 401, thread order) by
@@ -42,11 +43,6 @@ test.describe('the ticket detail page', () => {
       main.getByRole('heading', { level: 1, name: ticket.subject }),
     ).toBeVisible();
 
-    await expect(
-      main
-        .getByRole('region', { name: 'Description' })
-        .getByText(ticket.description),
-    ).toBeVisible();
     const thread = main.getByRole('article');
 
     // The thread, oldest first, as the API returns it.
@@ -64,6 +60,13 @@ test.describe('the ticket detail page', () => {
           : `Reply from ${message.author?.name ?? message.fromName ?? message.fromEmail}`;
       await expect(thread.nth(i)).toHaveAccessibleName(name);
     }
+
+    // The first email describes the problem; its text comes from the API.
+    const first = ticket.messages[0]!;
+    expect(first.textBody, 'the first seeded email has a text body').toEqual(
+      expect.any(String),
+    );
+    await expect(thread.first()).toContainText(first.textBody!);
 
     // The back link (not the sidebar's "Tickets") returns to the filtered list.
     await main.getByRole('link', { name: 'Tickets', exact: true }).click();

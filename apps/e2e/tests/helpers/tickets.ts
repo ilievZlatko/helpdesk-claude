@@ -5,14 +5,23 @@
 // scripts/prepare-db.ts) creates the tickets. Tests read the expected rows
 // and totals back from the API with the same query, so they keep working if
 // other tests add tickets later.
+import { randomUUID } from 'node:crypto';
 import {
+  InboundEmailOutcome,
+  inboundEmailResponseSchema,
   ticketDetailSchema,
   ticketListResponseSchema,
   type TicketDetail,
   type TicketListQueryInput,
   type TicketListResponse,
 } from '@helpdesk/shared';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+import { INBOUND_WEBHOOK } from '../../env.ts';
 
 /** The columns of the tickets table, by their header label. */
 export type TicketColumn =
@@ -175,4 +184,40 @@ export async function filterBy(
     'data-active',
     'true',
   );
+}
+
+/** A ticket a test opened for itself (see `createTicket`). */
+export type TestTicket = { id: string; subject: string };
+
+/**
+ * Opens a new ticket the way a student's email does: a Postmark-style payload
+ * to the inbound email webhook (no outside service involved). The ticket is
+ * open, unassigned and unclassified, and its subject is unique, so tests can
+ * change it (even close it) without touching the seeded tickets.
+ */
+export async function createTicket(
+  request: APIRequestContext,
+  testInfo: TestInfo,
+  subjectPrefix = 'E2E ticket',
+): Promise<TestTicket> {
+  const id = randomUUID();
+  const subject = `${subjectPrefix} ${id.slice(0, 8)}-${testInfo.retry}`;
+  const credentials = Buffer.from(
+    `${INBOUND_WEBHOOK.username}:${INBOUND_WEBHOOK.password}`,
+  ).toString('base64');
+  const response = await request.post('/api/webhooks/email/inbound', {
+    headers: { Authorization: `Basic ${credentials}` },
+    data: {
+      MessageID: id,
+      FromFull: { Email: `student-${id}@uni.example`, Name: 'E2E Student' },
+      Subject: subject,
+      TextBody: 'Hello, I need some help with my account.',
+      Headers: [{ Name: 'Message-ID', Value: `<${id}@uni.example>` }],
+      Attachments: [],
+    },
+  });
+  expect(response.status(), 'POST /api/webhooks/email/inbound').toBe(200);
+  const body = inboundEmailResponseSchema.parse(await response.json());
+  expect(body.outcome).toBe(InboundEmailOutcome.Created);
+  return { id: body.ticketId!, subject };
 }

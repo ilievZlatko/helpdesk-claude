@@ -45,10 +45,6 @@ describe('ticketCreateInput', () => {
   const input = ticketCreateInput(thread, agentIds, now);
   const messages = input.messages!.create as Record<string, unknown>[];
 
-  it("describes the ticket with the student's first email", () => {
-    expect(input.description).toBe(thread.messages[0]!.text);
-  });
-
   it('keeps every seeded subject within the limit', () => {
     for (const ticket of SEED_TICKETS) {
       expect(ticket.subject.length).toBeLessThanOrEqual(TICKET_SUBJECT_MAX);

@@ -24,6 +24,17 @@ export const DATABASE_URL =
 const BETTER_AUTH_SECRET = (process.env['E2E_BETTER_AUTH_SECRET'] ??=
   randomBytes(32).toString('base64'));
 
+/**
+ * HTTP Basic credentials for the inbound email webhook
+ * (POST /api/webhooks/email/inbound), so tests can open tickets the way
+ * Postmark does, without any outside service. Fresh per run, like the secret.
+ */
+export const INBOUND_WEBHOOK = {
+  username: 'postmark-e2e',
+  password: (process.env['E2E_INBOUND_WEBHOOK_PASSWORD'] ??=
+    randomBytes(24).toString('base64url')),
+};
+
 /** Accounts created by the seed (dev/test-only defaults from .env.example). */
 export const ADMIN = {
   email: process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.com',
@@ -45,4 +56,6 @@ export const apiEnv: Record<string, string> = {
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
   SEED_USER_PASSWORD,
+  INBOUND_EMAIL_WEBHOOK_USER: INBOUND_WEBHOOK.username,
+  INBOUND_EMAIL_WEBHOOK_PASSWORD: INBOUND_WEBHOOK.password,
 };

@@ -2,6 +2,11 @@ import {
   ticketListQuerySchema,
   type TicketListQueryInput,
 } from '@helpdesk/shared';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   TicketsService,
@@ -57,12 +62,11 @@ describe('ticketListWhere', () => {
     });
   });
 
-  it('searches the subject, description and requester, ignoring case', () => {
+  it('searches the subject and requester, ignoring case', () => {
     const contains = { contains: 'refund', mode: 'insensitive' };
     expect(ticketListWhere(query({ search: 'refund' }), 'u_me')).toEqual({
       OR: [
         { subject: contains },
-        { description: contains },
         { requesterEmail: contains },
         { requesterName: contains },
       ],
@@ -188,7 +192,6 @@ describe('TicketsService.findOne', () => {
   const row = {
     id: 't_1',
     subject: 'Cannot log in',
-    description: 'The login page says my password is wrong.',
     status: 'resolved',
     priority: 'normal',
     category: 'technical_question',
@@ -230,12 +233,11 @@ describe('TicketsService.findOne', () => {
     ],
   };
 
-  it('returns the ticket with its description and thread', async () => {
+  it('returns the ticket with its thread', async () => {
     findUnique.mockResolvedValue(row);
     await expect(service.findOne('t_1')).resolves.toEqual({
       id: 't_1',
       subject: 'Cannot log in',
-      description: 'The login page says my password is wrong.',
       status: 'resolved',
       priority: 'normal',
       category: 'technical_question',
@@ -284,5 +286,128 @@ describe('TicketsService.findOne', () => {
   it('returns null for an unknown ticket', async () => {
     findUnique.mockResolvedValue(null);
     await expect(service.findOne('nope')).resolves.toBeNull();
+  });
+});
+
+describe('TicketsService.update', () => {
+  const tx = {
+    ticket: { findUnique: vi.fn(), update: vi.fn() },
+    user: { findFirst: vi.fn() },
+  };
+  const service = new TicketsService({
+    $transaction: (fn: (client: typeof tx) => unknown) => fn(tx),
+  } as unknown as PrismaService);
+  const now = new Date('2026-11-30T12:00:00.000Z');
+
+  beforeEach(() => vi.clearAllMocks());
+
+  const row = {
+    id: 't_1',
+    subject: 'Cannot log in',
+    status: 'open',
+    priority: 'normal',
+    category: null,
+    requesterEmail: 'student@example.com',
+    requesterName: null,
+    createdAt: now,
+    updatedAt: now,
+    resolvedAt: null,
+    closedAt: null,
+    assignee: { id: 'u_1', name: 'Maya Thompson' },
+    _count: { messages: 0 },
+    messages: [],
+  };
+
+  /** The ticket currently has `status`; the update answers with `row`. */
+  function given(status: string) {
+    tx.ticket.findUnique.mockResolvedValue({ status });
+    tx.ticket.update.mockResolvedValue(row);
+  }
+
+  /** The `data` the ticket was updated with. */
+  const updatedWith = () => tx.ticket.update.mock.calls[0]![0].data;
+
+  it('assigns the ticket to an active user', async () => {
+    given('open');
+    tx.user.findFirst.mockResolvedValue({ id: 'u_1' });
+
+    const ticket = await service.update('t_1', { assigneeId: 'u_1' }, now);
+    expect(ticket.assignee).toEqual({ id: 'u_1', name: 'Maya Thompson' });
+    expect(tx.user.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'u_1',
+        deletedAt: null,
+        OR: [{ banned: null }, { banned: false }, { banExpires: { lte: now } }],
+      },
+      select: { id: true },
+    });
+    expect(tx.ticket.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 't_1' },
+        data: { assigneeId: 'u_1' },
+      }),
+    );
+  });
+
+  it('unassigns without looking up a user', async () => {
+    given('open');
+    await service.update('t_1', { assigneeId: null }, now);
+    expect(tx.user.findFirst).not.toHaveBeenCalled();
+    expect(updatedWith()).toEqual({ assigneeId: null });
+  });
+
+  it('refuses a user who cannot be assigned', async () => {
+    given('open');
+    tx.user.findFirst.mockResolvedValue(null);
+    await expect(
+      service.update('t_1', { assigneeId: 'u_gone' }, now),
+    ).rejects.toThrow(BadRequestException);
+    expect(tx.ticket.update).not.toHaveBeenCalled();
+  });
+
+  it('sets the category', async () => {
+    given('open');
+    await service.update('t_1', { category: 'refund_request' }, now);
+    expect(updatedWith()).toEqual({ category: 'refund_request' });
+  });
+
+  it.each([
+    ['open', 'resolved', { status: 'resolved', resolvedAt: now }],
+    ['open', 'closed', { status: 'closed', closedAt: now }],
+    ['resolved', 'open', { status: 'open', resolvedAt: null }],
+    ['resolved', 'closed', { status: 'closed', closedAt: now }],
+  ] as const)('moves a ticket from %s to %s', async (from, to, data) => {
+    given(from);
+    await service.update('t_1', { status: to }, now);
+    expect(updatedWith()).toEqual(data);
+  });
+
+  it('leaves the status alone when it is unchanged', async () => {
+    given('closed');
+    await service.update(
+      't_1',
+      { status: 'closed', category: 'refund_request' },
+      now,
+    );
+    expect(updatedWith()).toEqual({ category: 'refund_request' });
+  });
+
+  it.each([
+    ['closed', 'open'],
+    ['closed', 'resolved'],
+  ] as const)('refuses to move a ticket from %s to %s', async (from, to) => {
+    given(from);
+    await expect(service.update('t_1', { status: to }, now)).rejects.toThrow(
+      ConflictException,
+    );
+    expect(tx.ticket.update).not.toHaveBeenCalled();
+  });
+
+  it('throws NotFoundException for an unknown ticket', async () => {
+    tx.ticket.findUnique.mockResolvedValue(null);
+    await expect(
+      service.update('nope', { status: 'resolved' }, now),
+    ).rejects.toThrow(NotFoundException);
+    expect(tx.ticket.update).not.toHaveBeenCalled();
   });
 });

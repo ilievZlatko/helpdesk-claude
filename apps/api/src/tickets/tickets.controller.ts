@@ -1,9 +1,11 @@
 import {
   Controller,
+  Body,
   Get,
   Inject,
   NotFoundException,
   Param,
+  Patch,
   Query,
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
@@ -13,10 +15,12 @@ import {
   ticketIdSchema,
   ticketListQuerySchema,
   ticketListResponseSchema,
+  ticketUpdateSchema,
   type TicketAssigneesResponse,
   type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
+  type TicketUpdateInput,
 } from '@helpdesk/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import type { Auth } from '../auth/auth.js';
@@ -59,7 +63,7 @@ export class TicketsController {
   }
 
   /**
-   * One ticket with its description and email thread (oldest first), for
+   * One ticket with its email thread (oldest first), for
    * any signed-in user. 404 if there's no such ticket.
    */
   @Get(':id')
@@ -73,5 +77,27 @@ export class TicketsController {
     const ticket = await this.tickets.findOne(id);
     if (!ticket) throw new NotFoundException('Ticket not found');
     return ticketDetailSchema.parse(ticket);
+  }
+
+  /**
+   * Changes the ticket's assignee, status and/or category, for any signed-in
+   * user (any agent can work on any ticket). Returns the updated ticket; 400
+   * for an invalid body or a user who can't be assigned, 404 for an unknown
+   * ticket, 409 for a status change that isn't allowed (closed is final).
+   */
+  @Patch(':id')
+  async update(
+    @Param('id', {
+      schema: ticketIdSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    id: string,
+    @Body({
+      schema: ticketUpdateSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    body: TicketUpdateInput,
+  ): Promise<TicketDetail> {
+    return ticketDetailSchema.parse(await this.tickets.update(id, body));
   }
 }

@@ -34,12 +34,21 @@ const statusStyles: Record<TicketStatus, { badge: string; dot: string }> = {
   },
 };
 
+/** The status's colour as a small dot, next to its label (decorative). */
+export function TicketStatusDot({ status }: { status: TicketStatus }) {
+  return (
+    <span
+      aria-hidden
+      className={cn('size-1.5 shrink-0 rounded-full', statusStyles[status].dot)}
+    />
+  );
+}
+
 /** A ticket's status: open (blue), resolved (green) or closed (grey). */
 export function TicketStatusBadge({ status }: { status: TicketStatus }) {
-  const style = statusStyles[status];
   return (
-    <Badge className={cn('gap-1.5', style.badge)}>
-      <span aria-hidden className={cn('size-1.5 rounded-full', style.dot)} />
+    <Badge className={cn('gap-1.5', statusStyles[status].badge)}>
+      <TicketStatusDot status={status} />
       {ticketStatusLabels[status]}
     </Badge>
   );

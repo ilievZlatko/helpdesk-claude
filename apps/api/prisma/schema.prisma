@@ -158,9 +158,6 @@ model Ticket {
   id             String          @id @default(uuid(7))
   /// The title; at most TICKET_SUBJECT_MAX (200) characters.
   subject        String          @db.VarChar(200)
-  /// The details of the request. A ticket from email takes the first
-  /// email's text (at most TICKET_DESCRIPTION_MAX characters).
-  description    String          @default("")
   status         TicketStatus    @default(open)
   /// Null until the ticket is classified.
   category       TicketCategory?
