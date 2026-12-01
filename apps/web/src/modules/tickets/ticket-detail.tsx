@@ -18,21 +18,35 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { HttpError } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/modules/layouts/page-header';
+import { AssigneePicker } from './components/assignee-picker';
+import { CategorySelect } from './components/category-select';
+import { StatusSelect } from './components/status-select';
 import { formatDateTime, formatRelativeTime } from './relative-time';
 import {
   TicketCategoryBadge,
   TicketPriorityBadge,
   TicketStatusBadge,
 } from './ticket-badges';
-import { ticketListPath } from './ticket-link';
+import { formatBytes } from './file-size';
+import { ticketListPath } from './ticket-paths';
 import { useTicket } from './tickets-api';
 
+type TicketDetailViewProps = {
+  ticketId: string;
+  /** The signed-in user, for "Assign to me". */
+  currentUserId?: string;
+};
+
 /**
- * A ticket's page: its subject as the title, the description, the email
- * thread (oldest first) and, beside them, the ticket's details. Handles
- * loading, a missing ticket and a failed request.
+ * A ticket's page: its subject as the title, the email thread (oldest
+ * first; the first email describes the problem) and, beside it, the ticket's
+ * details and controls. Handles loading, a missing ticket and a failed
+ * request.
  */
-export function TicketDetailView({ ticketId }: { ticketId: string }) {
+export function TicketDetailView({
+  ticketId,
+  currentUserId,
+}: TicketDetailViewProps) {
   const ticket = useTicket(ticketId);
 
   let body: ReactNode;
@@ -67,7 +81,7 @@ export function TicketDetailView({ ticketId }: { ticketId: string }) {
       </Alert>
     );
   } else {
-    body = <TicketContent ticket={ticket.data} />;
+    body = <TicketContent ticket={ticket.data} currentUserId={currentUserId} />;
   }
 
   return (
@@ -98,7 +112,9 @@ function requesterLabel(ticket: TicketDetail): string {
     : ticket.requesterEmail;
 }
 
-function TicketContent({ ticket }: { ticket: TicketDetail }) {
+type TicketContentProps = { ticket: TicketDetail; currentUserId?: string };
+
+function TicketContent({ ticket, currentUserId }: TicketContentProps) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -122,20 +138,6 @@ function TicketContent({ ticket }: { ticket: TicketDetail }) {
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Card role="region" aria-labelledby="ticket-description">
-            <CardHeader>
-              <CardTitle id="ticket-description">Description</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {ticket.description ? (
-                <p className="max-w-[75ch] text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap">
-                  {ticket.description}
-                </p>
-              ) : (
-                <p className="text-muted-foreground">No description.</p>
-              )}
-            </CardContent>
-          </Card>
           <section aria-labelledby="ticket-messages" className="space-y-3">
             <h2
               id="ticket-messages"
@@ -159,7 +161,7 @@ function TicketContent({ ticket }: { ticket: TicketDetail }) {
             )}
           </section>
         </div>
-        <TicketDetailsCard ticket={ticket} />
+        <TicketDetailsCard ticket={ticket} currentUserId={currentUserId} />
       </div>
     </div>
   );
@@ -252,13 +254,6 @@ function MessageCard({ message }: { message: TicketMessage }) {
   );
 }
 
-/** A file size the way Finder shows it: "512 bytes", "2.4 KB", "1.2 MB". */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1000) return `${bytes} bytes`;
-  if (bytes < 1_000_000) return `${(bytes / 1000).toFixed(1)} KB`;
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
-
 function DateValue({ iso }: { iso: string }) {
   return (
     <time dateTime={iso} title={formatDateTime(iso)}>
@@ -267,34 +262,32 @@ function DateValue({ iso }: { iso: string }) {
   );
 }
 
-/** The ticket's facts, as a list of label / value rows. */
-function TicketDetailsCard({ ticket }: { ticket: TicketDetail }) {
-  const rows: [string, ReactNode][] = [
-    [
-      'Requester',
-      <>
-        {ticket.requesterName && (
-          <span className="block">{ticket.requesterName}</span>
-        )}
-        <a
-          href={`mailto:${ticket.requesterEmail}`}
-          className="block break-all text-tint hover:underline"
-        >
-          {ticket.requesterEmail}
-        </a>
-      </>,
-    ],
-    ['Assignee', ticket.assignee?.name ?? 'Unassigned'],
-    ['Created', <DateValue iso={ticket.createdAt} />],
-    ['Last updated', <DateValue iso={ticket.updatedAt} />],
-  ];
-  if (ticket.resolvedAt) {
-    rows.push(['Resolved', <DateValue iso={ticket.resolvedAt} />]);
-  }
-  if (ticket.closedAt) {
-    rows.push(['Closed', <DateValue iso={ticket.closedAt} />]);
-  }
+/** One label / value row of the Details card. */
+function DetailRow({
+  label,
+  stacked,
+  children,
+}: {
+  label: string;
+  /** Label above the value, for a control that needs the card's width. */
+  stacked?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'grid py-2.5 first:pt-0 last:pb-0',
+        stacked ? 'gap-1.5' : 'grid-cols-[7rem_minmax(0,1fr)] gap-3',
+      )}
+    >
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
 
+/** The ticket's facts, as a list of label / value rows. */
+function TicketDetailsCard({ ticket, currentUserId }: TicketContentProps) {
   return (
     <Card
       role="region"
@@ -306,15 +299,43 @@ function TicketDetailsCard({ ticket }: { ticket: TicketDetail }) {
       </CardHeader>
       <CardContent>
         <dl className="divide-y divide-border text-sm">
-          {rows.map(([label, value]) => (
-            <div
-              key={label}
-              className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2.5 first:pt-0 last:pb-0"
+          <DetailRow label="Status" stacked>
+            <StatusSelect ticket={ticket} />
+          </DetailRow>
+          <DetailRow label="Category" stacked>
+            <CategorySelect ticket={ticket} />
+          </DetailRow>
+          <DetailRow label="Assignee" stacked>
+            <AssigneePicker ticket={ticket} currentUserId={currentUserId} />
+          </DetailRow>
+          <DetailRow label="Requester">
+            {ticket.requesterName && (
+              <span className="block">{ticket.requesterName}</span>
+            )}
+            <a
+              href={`mailto:${ticket.requesterEmail}`}
+              className="block break-all text-tint hover:underline"
             >
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="min-w-0">{value}</dd>
-            </div>
-          ))}
+              {ticket.requesterEmail}
+            </a>
+          </DetailRow>
+
+          <DetailRow label="Created">
+            <DateValue iso={ticket.createdAt} />
+          </DetailRow>
+          <DetailRow label="Last updated">
+            <DateValue iso={ticket.updatedAt} />
+          </DetailRow>
+          {ticket.resolvedAt && (
+            <DetailRow label="Resolved">
+              <DateValue iso={ticket.resolvedAt} />
+            </DetailRow>
+          )}
+          {ticket.closedAt && (
+            <DetailRow label="Closed">
+              <DateValue iso={ticket.closedAt} />
+            </DetailRow>
+          )}
         </dl>
       </CardContent>
     </Card>

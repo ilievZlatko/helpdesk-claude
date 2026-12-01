@@ -775,8 +775,6 @@ export function ticketCreateInput(
 
   return {
     subject: ticket.subject,
-    // Like a ticket from email: the first message's text.
-    description: ticket.messages[0]!.text,
     status: ticket.status,
     category: ticket.category,
     priority: ticket.priority ?? TicketPriority.Normal,

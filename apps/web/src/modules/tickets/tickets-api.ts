@@ -1,4 +1,9 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   ticketAssigneesResponseSchema,
   ticketDetailSchema,
@@ -7,8 +12,9 @@ import {
   type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
+  type TicketUpdateInput,
 } from '@helpdesk/shared';
-import { getJson } from '@/lib/api';
+import { getJson, patchJson } from '@/lib/api';
 import { ticketListSearchParams } from './ticket-list-params';
 
 /** Query keys for tickets; invalidate `ticketsQueryKey` after changing one. */
@@ -54,7 +60,12 @@ export function useTicketAssignees() {
   });
 }
 
-/** `GET /api/tickets/:id`: one ticket with its description and thread. */
+/** The query key of one ticket's detail. */
+export function ticketQueryKey(id: string) {
+  return [...ticketsQueryKey, 'detail', id] as const;
+}
+
+/** `GET /api/tickets/:id`: one ticket with its email thread. */
 export function fetchTicket(id: string): Promise<TicketDetail> {
   return getJson(`/api/tickets/${encodeURIComponent(id)}`, ticketDetailSchema);
 }
@@ -62,7 +73,47 @@ export function fetchTicket(id: string): Promise<TicketDetail> {
 /** One ticket with its thread (the ticket detail page). */
 export function useTicket(id: string) {
   return useQuery({
-    queryKey: [...ticketsQueryKey, 'detail', id],
+    queryKey: ticketQueryKey(id),
     queryFn: () => fetchTicket(id),
+  });
+}
+
+/**
+ * `PATCH /api/tickets/:id`: changes the ticket's assignee, status and/or
+ * category and returns it. Rejects with `HttpError` 400 for a user who can't
+ * be assigned, 404 for an unknown ticket and 409 for a status change that
+ * isn't allowed.
+ */
+export function updateTicket(
+  id: string,
+  input: TicketUpdateInput,
+): Promise<TicketDetail> {
+  return patchJson(
+    `/api/tickets/${encodeURIComponent(id)}`,
+    input,
+    ticketDetailSchema,
+  );
+}
+
+/**
+ * Updates a ticket: shows the answer on its page right away, then refetches
+ * the ticket list and the dashboard. After a failure it refetches the ticket.
+ */
+export function useUpdateTicket(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TicketUpdateInput) => updateTicket(id, input),
+    onSuccess: (ticket) => {
+      queryClient.setQueryData(ticketQueryKey(id), ticket);
+      void queryClient.invalidateQueries({
+        queryKey: [...ticketsQueryKey, 'list'],
+      });
+      // The dashboard's counts by status and category, unassigned queue and
+      // team workload (dashboard module).
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    // It may have changed meanwhile (e.g. closed by someone else): show that.
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: ticketQueryKey(id) }),
   });
 }

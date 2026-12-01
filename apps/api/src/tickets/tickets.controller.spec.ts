@@ -36,7 +36,6 @@ describe('TicketsController', () => {
     const ticket: TicketDetail = {
       id: 't_1',
       subject: 'Cannot log in',
-      description: 'Details',
       status: 'open',
       priority: 'normal',
       category: null,
@@ -63,5 +62,32 @@ describe('TicketsController', () => {
       findOne: vi.fn().mockResolvedValue(null),
     } as unknown as TicketsService);
     await expect(controller.findOne('nope')).rejects.toThrow(NotFoundException);
+  });
+
+  it('assigns a ticket', async () => {
+    const ticket = {
+      id: 't_1',
+      subject: 'Cannot log in',
+      status: 'open',
+      priority: 'normal',
+      category: null,
+      requesterEmail: 'student@example.com',
+      requesterName: null,
+      assignee: { id: 'u_1', name: 'Maya' },
+      messageCount: 0,
+      createdAt: '2026-11-30T10:00:00.000Z',
+      updatedAt: '2026-11-30T10:00:00.000Z',
+      resolvedAt: null,
+      closedAt: null,
+      messages: [],
+    };
+    const update = vi.fn().mockResolvedValue(ticket);
+    const controller = new TicketsController({
+      update,
+    } as unknown as TicketsService);
+    await expect(
+      controller.update('t_1', { assigneeId: 'u_1' }),
+    ).resolves.toEqual(ticket);
+    expect(update).toHaveBeenCalledWith('t_1', { assigneeId: 'u_1' });
   });
 });

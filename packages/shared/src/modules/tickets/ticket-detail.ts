@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { messageDirectionSchema } from './ticket.js';
+import {
+  messageDirectionSchema,
+  ticketCategorySchema,
+  ticketStatusSchema,
+  TicketStatus,
+} from './ticket.js';
 import { ticketAssigneeSchema, ticketListItemSchema } from './ticket-list.js';
 
 /**
@@ -7,12 +12,6 @@ import { ticketAssigneeSchema, ticketListItemSchema } from './ticket-list.js';
  * are cut to fit; the email itself keeps the full subject.
  */
 export const TICKET_SUBJECT_MAX = 200;
-
-/**
- * Longest ticket description, in characters: the details of the request. A
- * ticket from email takes the email's text; the message keeps all of it.
- */
-export const TICKET_DESCRIPTION_MAX = 20_000;
 
 /**
  * `text` cut to at most `max` characters, ending in "…" when it was cut.
@@ -58,7 +57,6 @@ export type TicketMessage = z.infer<typeof ticketMessageSchema>;
 
 /** Response of `GET /api/tickets/:id`: the ticket and its thread. */
 export const ticketDetailSchema = ticketListItemSchema.extend({
-  description: z.string(),
   /** ISO 8601; null unless resolved / closed. */
   resolvedAt: z.iso.datetime().nullable(),
   closedAt: z.iso.datetime().nullable(),
@@ -67,3 +65,42 @@ export const ticketDetailSchema = ticketListItemSchema.extend({
 });
 
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
+
+/**
+ * The statuses an agent can move a ticket to, from each status: open →
+ * resolved → closed, or open → closed directly (e.g. spam). A resolved ticket
+ * can be reopened (as a student's reply does); closed is final.
+ */
+export const TICKET_STATUS_TRANSITIONS: Record<
+  TicketStatus,
+  readonly TicketStatus[]
+> = {
+  [TicketStatus.Open]: [TicketStatus.Resolved, TicketStatus.Closed],
+  [TicketStatus.Resolved]: [TicketStatus.Open, TicketStatus.Closed],
+  [TicketStatus.Closed]: [],
+};
+
+/** Whether an agent may move a ticket from `from` to `to`. */
+export function canChangeStatus(from: TicketStatus, to: TicketStatus): boolean {
+  return TICKET_STATUS_TRANSITIONS[from].includes(to);
+}
+
+/**
+ * Body of `PATCH /api/tickets/:id`: the fields to change, at least one.
+ * Answers with the updated `TicketDetail`.
+ */
+export const ticketUpdateSchema = z
+  .object({
+    /** An active user's id, or `null` for the shared queue. */
+    assigneeId: z.string().trim().min(1).max(100).nullable().optional(),
+    /** Must follow `TICKET_STATUS_TRANSITIONS` (else 409). */
+    status: ticketStatusSchema.optional(),
+    /** A category; a ticket can't go back to unclassified. */
+    category: ticketCategorySchema.optional(),
+  })
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    { message: 'Nothing to update' },
+  );
+
+export type TicketUpdateInput = z.infer<typeof ticketUpdateSchema>;

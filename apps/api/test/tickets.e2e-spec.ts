@@ -116,7 +116,6 @@ describe('Tickets (e2e)', () => {
       await prisma.ticket.create({
         data: {
           subject: `${f.key} ${run}`,
-          description: `Details for ticket ${f.key}-${run}`,
           status: f.status,
           priority: f.priority,
           category: f.category,
@@ -230,13 +229,113 @@ describe('Tickets (e2e)', () => {
     ).toEqual(['c']);
   });
 
-  it('searches descriptions', async () => {
-    expect(keys(await list({ search: `ticket d-${run}` }))).toEqual(['d']);
+  describe('PATCH /api/tickets/:id', () => {
+    /** A ticket outside the list fixtures, removed after the test. */
+    async function withTicket(test: (id: string) => Promise<void>) {
+      const { id } = await prisma.ticket.create({
+        data: {
+          subject: `assign ${run}`,
+          requesterEmail: `assign-${run}@example.org`,
+        },
+        select: { id: true },
+      });
+      try {
+        await test(id);
+      } finally {
+        await prisma.ticket.delete({ where: { id } });
+      }
+    }
+
+    const patch = (id: string, body: unknown) =>
+      request(app.getHttpServer())
+        .patch(`/api/tickets/${id}`)
+        .set('Cookie', cookie)
+        .send(body as object);
+
+    it('assigns a ticket and puts it back in the queue', () =>
+      withTicket(async (id) => {
+        const assigned = ticketDetailSchema.parse(
+          (await patch(id, { assigneeId: agentId }).expect(200)).body,
+        );
+        expect(assigned.assignee).toEqual({ id: agentId, name: agent.name });
+        expect(
+          (await prisma.ticket.findUniqueOrThrow({ where: { id } })).assigneeId,
+        ).toBe(agentId);
+
+        const unassigned = ticketDetailSchema.parse(
+          (await patch(id, { assigneeId: null }).expect(200)).body,
+        );
+        expect(unassigned.assignee).toBeNull();
+      }));
+
+    it('resolves, reopens and closes a ticket, stamping the times', () =>
+      withTicket(async (id) => {
+        const resolved = ticketDetailSchema.parse(
+          (await patch(id, { status: 'resolved' }).expect(200)).body,
+        );
+        expect(resolved.status).toBe('resolved');
+        expect(resolved.resolvedAt).not.toBeNull();
+
+        const reopened = ticketDetailSchema.parse(
+          (await patch(id, { status: 'open' }).expect(200)).body,
+        );
+        expect(reopened).toMatchObject({ status: 'open', resolvedAt: null });
+
+        await patch(id, { status: 'resolved' }).expect(200);
+        const closed = ticketDetailSchema.parse(
+          (await patch(id, { status: 'closed' }).expect(200)).body,
+        );
+        expect(closed.status).toBe('closed');
+        expect(closed.closedAt).not.toBeNull();
+
+        // Closed is final.
+        await patch(id, { status: 'open' }).expect(409);
+      }));
+
+    it('closes an open ticket directly', () =>
+      withTicket(async (id) => {
+        const closed = ticketDetailSchema.parse(
+          (await patch(id, { status: 'closed' }).expect(200)).body,
+        );
+        expect(closed).toMatchObject({ status: 'closed', resolvedAt: null });
+        expect(closed.closedAt).not.toBeNull();
+      }));
+
+    it('sets the category', () =>
+      withTicket(async (id) => {
+        const ticket = ticketDetailSchema.parse(
+          (await patch(id, { category: 'refund_request' }).expect(200)).body,
+        );
+        expect(ticket.category).toBe('refund_request');
+      }));
+
+    it('returns 400 for a user who cannot be assigned', () =>
+      withTicket(async (id) => {
+        await patch(id, { assigneeId: 'no-such-user' }).expect(400);
+      }));
+
+    it('returns 400 for an invalid body', () =>
+      withTicket(async (id) => {
+        await patch(id, {}).expect(400);
+      }));
+
+    it('returns 404 for an unknown ticket', async () => {
+      await patch('00000000-0000-7000-8000-000000000000', {
+        assigneeId: null,
+      }).expect(404);
+    });
+
+    it('returns 401 without a session', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/tickets/00000000-0000-7000-8000-000000000000')
+        .send({ assigneeId: null })
+        .expect(401);
+    });
   });
 
   describe('GET /api/tickets/:id', () => {
-    it('returns the ticket with its description and thread', async () => {
-      const { tickets } = await list({ search: `ticket c-${run}` });
+    it('returns the ticket with its thread', async () => {
+      const { tickets } = await list({ search: `student-c${domain}` });
       const res = await request(app.getHttpServer())
         .get(`/api/tickets/${tickets[0]!.id}`)
         .set('Cookie', cookie)
@@ -244,7 +343,6 @@ describe('Tickets (e2e)', () => {
       const ticket = ticketDetailSchema.parse(res.body);
       expect(ticket).toMatchObject({
         subject: `c ${run}`,
-        description: `Details for ticket c-${run}`,
         assignee: { id: agentId },
         messageCount: 1,
       });

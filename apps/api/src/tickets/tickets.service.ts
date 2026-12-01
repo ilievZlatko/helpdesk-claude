@@ -1,8 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { z } from 'zod';
 import {
   AssigneeFilter,
+  canChangeStatus,
   TicketSortField,
+  TicketStatus,
   UNCLASSIFIED,
   messageAttachmentSchema,
   type TicketAssignee,
@@ -10,6 +18,7 @@ import {
   type TicketListItem,
   type TicketListQuery,
   type TicketListResponse,
+  type TicketUpdateInput,
 } from '@helpdesk/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -46,7 +55,6 @@ function toListItem({
 
 const detailSelect = {
   ...listItemSelect,
-  description: true,
   resolvedAt: true,
   closedAt: true,
   messages: {
@@ -82,14 +90,12 @@ function toAttachments(value: Prisma.JsonValue | null) {
 /** A ticket row with its thread as `TicketDetail`. */
 export function toDetail({
   messages,
-  description,
   resolvedAt,
   closedAt,
   ...ticket
 }: DetailRow): TicketDetail {
   return {
     ...toListItem(ticket),
-    description,
     resolvedAt: resolvedAt?.toISOString() ?? null,
     closedAt: closedAt?.toISOString() ?? null,
     messages: messages.map(
@@ -134,7 +140,6 @@ export function ticketListWhere(
     const contains = { contains: search, mode: 'insensitive' } as const;
     where.OR = [
       { subject: contains },
-      { description: contains },
       { requesterEmail: contains },
       { requesterName: contains },
     ];
@@ -231,5 +236,62 @@ export class TicketsService {
       select: detailSelect,
     });
     return row && toDetail(row);
+  }
+
+  /**
+   * Changes a ticket's assignee, status and/or category and returns it with
+   * its thread. A status change must follow `TICKET_STATUS_TRANSITIONS` and
+   * stamps the ticket: resolving sets `resolvedAt`, reopening clears it, and
+   * closing sets `closedAt`. Setting the status it already has changes
+   * nothing.
+   *
+   * Throws `NotFoundException` for an unknown ticket, `BadRequestException`
+   * for an assignee who doesn't exist or is deleted or deactivated, and
+   * `ConflictException` for a status change that isn't allowed.
+   */
+  async update(
+    id: string,
+    { assigneeId, status, category }: TicketUpdateInput,
+    now = new Date(),
+  ): Promise<TicketDetail> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.ticket.findUnique({
+        where: { id },
+        select: { status: true },
+      });
+      if (!current) throw new NotFoundException('Ticket not found');
+
+      const data: Prisma.TicketUncheckedUpdateInput = {};
+      if (assigneeId !== undefined) {
+        if (assigneeId) {
+          const assignee = await tx.user.findFirst({
+            where: { id: assigneeId, ...activeUserWhere(now) },
+            select: { id: true },
+          });
+          if (!assignee) {
+            throw new BadRequestException(
+              'This user cannot be assigned tickets.',
+            );
+          }
+        }
+        data.assigneeId = assigneeId;
+      }
+      if (category) data.category = category;
+      if (status && status !== current.status) {
+        if (!canChangeStatus(current.status, status)) {
+          throw new ConflictException(
+            `A ${current.status} ticket cannot be changed to ${status}.`,
+          );
+        }
+        data.status = status;
+        if (status === TicketStatus.Resolved) data.resolvedAt = now;
+        if (status === TicketStatus.Open) data.resolvedAt = null;
+        if (status === TicketStatus.Closed) data.closedAt = now;
+      }
+
+      return toDetail(
+        await tx.ticket.update({ where: { id }, data, select: detailSelect }),
+      );
+    });
   }
 }

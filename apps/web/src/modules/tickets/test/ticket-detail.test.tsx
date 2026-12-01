@@ -9,7 +9,7 @@ import {
   mockApiGet,
 } from '@/test/api-mocks';
 import { renderWithQuery } from '@/test/render-with-query';
-import { formatBytes, TicketDetailView } from '../ticket-detail';
+import { TicketDetailView } from '../ticket-detail';
 
 const hoursAgo = (hours: number) =>
   new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
@@ -17,8 +17,6 @@ const hoursAgo = (hours: number) =>
 const ticket: TicketDetail = {
   id: 't_1',
   subject: 'Charged twice for my subscription',
-  description:
-    'Hi,\n\nI was charged twice for my monthly plan.\nCan you refund one?',
   status: 'resolved',
   priority: 'high',
   category: 'refund_request',
@@ -74,7 +72,7 @@ function renderDetail(
 }
 
 describe('TicketDetailView', () => {
-  it('shows the ticket, its description and details', async () => {
+  it('shows the ticket and its details', async () => {
     const get = mockApiGet().mockResolvedValue(apiResponse(ticket));
     renderDetail();
 
@@ -86,12 +84,6 @@ describe('TicketDetailView', () => {
     // The status, priority and category badges.
     const badges = screen.getByText('High').parentElement!;
     expect(badges).toHaveTextContent('ResolvedHighRefund request');
-
-    // The description keeps its line breaks.
-    const description = screen.getByRole('region', { name: 'Description' });
-    expect(
-      within(description).getByText(/Can you refund one\?/).textContent,
-    ).toBe(ticket.description);
 
     const details = screen.getByRole('region', { name: 'Details' });
     expect(details).toHaveTextContent('Priya Nair');
@@ -119,11 +111,10 @@ describe('TicketDetailView', () => {
     expect(reply).toHaveTextContent('This email has no plain-text version.');
   });
 
-  it('handles an empty description and thread', async () => {
+  it('handles an empty thread', async () => {
     mockApiGet().mockResolvedValue(
       apiResponse({
         ...ticket,
-        description: '',
         requesterName: null,
         assignee: null,
         messageCount: 0,
@@ -133,9 +124,7 @@ describe('TicketDetailView', () => {
       }),
     );
     renderDetail();
-
-    expect(await screen.findByText('No description.')).toBeInTheDocument();
-    expect(screen.getByText('No messages yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No messages yet.')).toBeInTheDocument();
     expect(screen.getByText('Unassigned')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1 }).parentElement,
@@ -190,15 +179,5 @@ describe('TicketDetailView', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: ticket.subject }),
     ).toBeInTheDocument();
-  });
-});
-
-describe('formatBytes', () => {
-  it.each([
-    [512, '512 bytes'],
-    [2_400, '2.4 KB'],
-    [1_250_000, '1.3 MB'],
-  ])('%i → %s', (bytes, text) => {
-    expect(formatBytes(bytes)).toBe(text);
   });
 });

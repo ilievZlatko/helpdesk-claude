@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { TicketLink, ticketListPath, ticketPath } from '../ticket-link';
+import { TicketLink } from '../ticket-link';
+import { ticketListPath, ticketPath } from '../ticket-paths';
 
 describe('ticketPath', () => {
   it('encodes the id', () => {
