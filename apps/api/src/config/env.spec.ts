@@ -22,6 +22,7 @@ const production = {
   ADMIN_PASSWORD: 'a-long-and-unique-passphrase',
   INBOUND_EMAIL_WEBHOOK_USER: 'postmark',
   INBOUND_EMAIL_WEBHOOK_PASSWORD: 'w'.repeat(32),
+  SUPPORT_EMAIL: 'support@acme.edu',
 };
 
 /** The paths of the issues a parse reports, e.g. ['ADMIN_PASSWORD']. */
@@ -97,6 +98,14 @@ describe('envSchema', () => {
       ).toEqual(['INBOUND_EMAIL_WEBHOOK_PASSWORD']);
     });
 
+    it('requires a real support address', () => {
+      const { SUPPORT_EMAIL: _, ...withoutSupport } = production;
+      expect(issuePaths(withoutSupport)).toEqual(['SUPPORT_EMAIL']);
+      expect(
+        issuePaths({ ...production, SUPPORT_EMAIL: 'support@example.com' }),
+      ).toEqual(['SUPPORT_EMAIL']);
+    });
+
     it('requires CLIENT_IP_HEADER or TRUSTED_PROXIES', () => {
       const { CLIENT_IP_HEADER: _h, ...withoutIp } = production;
       expect(issuePaths(withoutIp)).toEqual(['CLIENT_IP_HEADER']);
@@ -147,6 +156,8 @@ describe('validateEnv', () => {
     const env = validateEnv(dev);
     expect(env.PORT).toBe(3000);
     expect(env.WEB_ORIGIN).toBe('http://localhost:5173');
+    expect(env.SUPPORT_EMAIL).toBeUndefined();
+    expect(env.SUPPORT_NAME).toBe('Support');
   });
 
   it('throws an error naming every invalid variable', () => {

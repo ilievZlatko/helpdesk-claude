@@ -53,7 +53,7 @@ function toListItem({
   };
 }
 
-const detailSelect = {
+export const detailSelect = {
   ...listItemSelect,
   resolvedAt: true,
   closedAt: true,
@@ -62,11 +62,13 @@ const detailSelect = {
     select: {
       id: true,
       direction: true,
+      senderType: true,
       fromEmail: true,
       fromName: true,
       subject: true,
       textBody: true,
       attachments: true,
+      deliveryStatus: true,
       sentAt: true,
       createdAt: true,
       author: { select: { id: true, name: true } },

@@ -68,7 +68,7 @@ Open http://localhost:5173. The web dev server proxies `/api/*` to the API, so t
 - **The agents** are seeded only when `SEED_USER_PASSWORD` is set. Leave it unset in production.
 - **Sample tickets** are seeded with the agents: 24 support emails for a fictional online school (`apps/api/prisma/seed-tickets.ts`), with open, resolved and closed tickets in every category (a few unclassified), threads with agent replies and attachment metadata. Student addresses use reserved `example.com/.org/.net` domains, so nothing sent from them reaches a real inbox. Re-seeding adds only missing tickets and leaves existing ones as they are.
 - **Ticket history** for the dashboard: about 180 more tickets spread over the past 90 days (`apps/api/prisma/seed-ticket-history.ts`), generated from a fixed random seed with realistic weekday and working-hour patterns, reply and resolution times by priority, and replies from the dev agents. Each run produces the same tickets (dated relative to the seed run).
-- **Production is checked at startup** (`apps/api/src/config/env.ts`): with `NODE_ENV=production` the API and the seed refuse to run if `SEED_USER_PASSWORD` is set, if `ADMIN_EMAIL` is an `@example.com` address, if `ADMIN_PASSWORD` is a published default or shorter than 16 characters, if neither `CLIENT_IP_HEADER` nor `TRUSTED_PROXIES` is set, or if the inbound email webhook credentials (`INBOUND_EMAIL_WEBHOOK_USER`, and `INBOUND_EMAIL_WEBHOOK_PASSWORD` of 24+ characters) are missing. An `https` `BETTER_AUTH_URL` requires `NODE_ENV=production`.
+- **Production is checked at startup** (`apps/api/src/config/env.ts`): with `NODE_ENV=production` the API and the seed refuse to run if `SEED_USER_PASSWORD` is set, if `ADMIN_EMAIL` is an `@example.com` address, if `ADMIN_PASSWORD` is a published default or shorter than 16 characters, if neither `CLIENT_IP_HEADER` nor `TRUSTED_PROXIES` is set, if the inbound email webhook credentials (`INBOUND_EMAIL_WEBHOOK_USER`, and `INBOUND_EMAIL_WEBHOOK_PASSWORD` of 24+ characters) are missing, or if `SUPPORT_EMAIL` (the address replies come from) is missing or an `@example.com` address. An `https` `BETTER_AUTH_URL` requires `NODE_ENV=production`.
 - **Existing users keep their password:** seeding never resets it. To change it, update the variable, delete the user, and seed again.
 
 ## Inbound email
@@ -85,6 +85,14 @@ Email sent to the support address becomes a ticket. Postmark receives it and POS
     -d '{"MessageID":"local-1","FromFull":{"Email":"student@example.com","Name":"Student"},"Subject":"Cannot log in","TextBody":"Help!","Headers":[]}' \
     http://localhost:3000/api/webhooks/email/inbound
   ```
+
+## Replies
+
+Agents answer a ticket from its page (`POST /api/tickets/:id/replies`):
+
+- **Threading:** a reply is stored as an outbound message (`senderType: agent`; the student's emails are `customer`) from `SUPPORT_EMAIL` / `SUPPORT_NAME`, with its own `Message-ID` (on the support address's domain) and `In-Reply-To` / `References` pointing at the thread's latest message. When the student answers, their email lands back in the same ticket.
+- **Not sent yet:** sending email is not built yet (plan 4.9). Replies are saved as `pending`, and the ticket page marks them "Not sent yet", so nobody mistakes them for delivered.
+- **Rules:** a closed ticket can't get replies (409). Replying to an unassigned ticket assigns it to the agent who replied.
 
 ## Scripts
 

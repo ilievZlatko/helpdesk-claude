@@ -32,6 +32,7 @@ const ticket: TicketDetail = {
     {
       id: 'm_1',
       direction: 'inbound',
+      senderType: 'customer',
       fromEmail: 'marcus.j@example.net',
       fromName: 'Marcus Johnson',
       subject: 'Charged twice for my subscription',
@@ -44,17 +45,20 @@ const ticket: TicketDetail = {
         },
       ],
       author: null,
+      deliveryStatus: null,
       sentAt: hoursAgo(5),
     },
     {
       id: 'm_2',
       direction: 'outbound',
+      senderType: 'agent',
       fromEmail: 'support@example.com',
       fromName: 'Support',
       subject: 'Re: Charged twice for my subscription',
       textBody: null,
       attachments: [],
       author: { id: 'u_priya', name: 'Priya Nair' },
+      deliveryStatus: 'pending',
       sentAt: hoursAgo(2),
     },
   ],
@@ -107,8 +111,25 @@ describe('TicketDetailView', () => {
       within(email!).getByRole('list', { name: 'Attachments' }),
     ).toHaveTextContent('statement.pdf245.0 KB');
     expect(reply).toHaveAccessibleName('Reply from Priya Nair');
-    expect(reply).toHaveTextContent('Agent reply');
+    expect(reply).toHaveTextContent('Agent');
     expect(reply).toHaveTextContent('This email has no plain-text version.');
+    // The student's email has no delivery flag; the unsent reply does.
+    expect(email).not.toHaveTextContent('Not sent yet');
+    expect(reply).toHaveTextContent('Not sent yet');
+  });
+
+  it('flags a reply that could not be delivered', async () => {
+    const [email, reply] = ticket.messages;
+    mockApiGet().mockResolvedValue(
+      apiResponse({
+        ...ticket,
+        messages: [email, { ...reply, deliveryStatus: 'failed' }],
+      }),
+    );
+    renderDetail();
+    const [, failed] = await screen.findAllByRole('article');
+    expect(failed).toHaveTextContent('Not delivered');
+    expect(failed).not.toHaveTextContent('Not sent yet');
   });
 
   it('handles an empty thread', async () => {

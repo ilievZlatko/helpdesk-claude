@@ -55,7 +55,7 @@ test.describe('the ticket detail page', () => {
     await expect(thread).toHaveCount(ticket.messages.length);
     for (const [i, message] of ticket.messages.entries()) {
       const name =
-        message.direction === 'inbound'
+        message.senderType === 'customer'
           ? `Email from ${message.fromName ?? message.fromEmail}`
           : `Reply from ${message.author?.name ?? message.fromName ?? message.fromEmail}`;
       await expect(thread.nth(i)).toHaveAccessibleName(name);

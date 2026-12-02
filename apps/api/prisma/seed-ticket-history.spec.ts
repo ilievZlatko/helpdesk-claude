@@ -40,6 +40,20 @@ describe('historyTicketInput', () => {
     }
   });
 
+  it('marks the student as customer and the sent replies as agent', () => {
+    for (const t of all) {
+      const messages = t.messages!.create as Record<string, unknown>[];
+      expect(messages[0]).toMatchObject({ senderType: 'customer' });
+      expect(messages[0]).not.toHaveProperty('deliveryStatus');
+      for (const reply of messages.slice(1)) {
+        expect(reply).toMatchObject({
+          senderType: 'agent',
+          deliveryStatus: 'sent',
+        });
+      }
+    }
+  });
+
   it('keeps the timeline in order', () => {
     for (const t of all) {
       const messages = t.messages!.create as { createdAt: Date }[];

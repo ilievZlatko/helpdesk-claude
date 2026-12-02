@@ -13,6 +13,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { inject } from 'vitest';
 import { AppModule } from './../src/app.module.js';
+import { InboundEmailService } from './../src/email/inbound-email.service.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { CreatedSessions } from './sessions.js';
 
@@ -126,6 +127,7 @@ describe('Tickets (e2e)', () => {
           messages: {
             create: {
               direction: 'inbound',
+              senderType: 'customer',
               fromEmail: `student-${f.key}${domain}`,
               subject: `${f.key} ${run}`,
               textBody: 'Hello',
@@ -227,6 +229,110 @@ describe('Tickets (e2e)', () => {
     expect(
       keys(await list({ search: `student-c${domain}`.toUpperCase() })),
     ).toEqual(['c']);
+  });
+
+  describe('POST /api/tickets/:id/replies', () => {
+    const student = `reply-${run}@uni.example`;
+
+    /** An open, unassigned ticket with the student's first email. */
+    async function withThread(test: (id: string) => Promise<void>) {
+      const { id } = await prisma.ticket.create({
+        data: {
+          subject: `reply ${run}`,
+          requesterEmail: student,
+          requesterName: 'Reply Student',
+          messages: {
+            create: {
+              direction: 'inbound',
+              senderType: 'customer',
+              messageId: `<first-${run}@uni.example>`,
+              fromEmail: student,
+              subject: `reply ${run}`,
+              textBody: 'Hello, I need help.',
+            },
+          },
+        },
+        select: { id: true },
+      });
+      try {
+        await test(id);
+      } finally {
+        await prisma.ticket.delete({ where: { id } });
+      }
+    }
+
+    const reply = (id: string, body: unknown) =>
+      request(app.getHttpServer())
+        .post(`/api/tickets/${id}/replies`)
+        .set('Cookie', cookie)
+        .send(body as object);
+
+    it('adds the reply, assigns the ticket and threads the answer back', () =>
+      withThread(async (id) => {
+        const ticket = ticketDetailSchema.parse(
+          (await reply(id, { body: '  Try resetting it.  ' }).expect(201)).body,
+        );
+        expect(ticket.assignee?.id).toBe(agentId);
+        expect(ticket.messageCount).toBe(2);
+        expect(ticket.messages.at(-1)).toMatchObject({
+          direction: 'outbound',
+          senderType: 'agent',
+          textBody: 'Try resetting it.',
+          subject: `Re: reply ${run}`,
+          author: { id: agentId },
+          deliveryStatus: 'pending',
+        });
+
+        const stored = await prisma.message.findFirstOrThrow({
+          where: { ticketId: id, direction: 'outbound' },
+        });
+        expect(stored.inReplyTo).toBe(`<first-${run}@uni.example>`);
+        expect(stored.references).toEqual([`<first-${run}@uni.example>`]);
+
+        // The student answers the reply: it lands in the same ticket.
+        const answer = await app.get(InboundEmailService).receive({
+          messageId: `<answer-${run}@uni.example>`,
+          inReplyTo: stored.messageId,
+          references: [...stored.references, stored.messageId!],
+          fromEmail: student,
+          fromName: 'Reply Student',
+          subject: `Re: reply ${run}`,
+          textBody: 'That worked, thanks!',
+          htmlBody: null,
+          headers: [],
+          attachments: [],
+          sentAt: null,
+          isAutomated: false,
+        });
+        expect(answer).toEqual({ outcome: 'appended', ticketId: id });
+      }));
+
+    it('returns 400 for a blank reply', () =>
+      withThread(async (id) => {
+        await reply(id, { body: '   ' }).expect(400);
+      }));
+
+    it('returns 409 for a closed ticket', () =>
+      withThread(async (id) => {
+        await prisma.ticket.update({
+          where: { id },
+          data: { status: 'closed' },
+        });
+        await reply(id, { body: 'Hello' }).expect(409);
+      }));
+
+    it('returns 404 for an unknown ticket', async () => {
+      await reply('00000000-0000-7000-8000-000000000000', {
+        body: 'Hello',
+      }).expect(404);
+    });
+
+    it('returns 401 without a session', async () => {
+      await request(app.getHttpServer())
+        .post('/api/tickets/00000000-0000-7000-8000-000000000000/replies')
+        .send({ body: 'Hello' })
+        .expect(401);
+    });
   });
 
   describe('PATCH /api/tickets/:id', () => {
@@ -349,6 +455,7 @@ describe('Tickets (e2e)', () => {
       expect(ticket.messages).toEqual([
         expect.objectContaining({
           direction: 'inbound',
+          senderType: 'customer',
           fromEmail: `student-c${domain}`,
           textBody: 'Hello',
           attachments: [],

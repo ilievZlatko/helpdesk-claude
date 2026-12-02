@@ -51,6 +51,18 @@ describe('ticketCreateInput', () => {
     }
   });
 
+  it('marks who wrote each message', () => {
+    expect(messages.map((m) => m['senderType'])).toEqual(
+      thread.messages.map((m) => (m.from === 'student' ? 'customer' : 'agent')),
+    );
+  });
+
+  it('marks the replies as sent', () => {
+    expect(messages.map((m) => m['deliveryStatus'])).toEqual(
+      thread.messages.map((m) => (m.from === 'student' ? undefined : 'sent')),
+    );
+  });
+
   it('dates the ticket by its first and last messages', () => {
     expect(input.createdAt).toEqual(new Date('2026-11-28T08:00:00.000Z'));
     expect(input.updatedAt).toEqual(new Date('2026-11-28T16:00:00.000Z'));

@@ -6,7 +6,9 @@
 //
 // Like seed-tickets.ts, student addresses use the reserved example domains.
 import {
+  MessageDeliveryStatus,
   MessageDirection,
+  MessageSenderType,
   TicketCategory,
   TicketPriority,
   TicketStatus,
@@ -300,6 +302,7 @@ export function historyTicketInput(
   const messages: Prisma.MessageCreateWithoutTicketInput[] = [
     {
       direction: MessageDirection.Inbound,
+      senderType: MessageSenderType.Customer,
       messageId: ids[0]!,
       references: [],
       fromEmail: requesterEmail,
@@ -313,6 +316,8 @@ export function historyTicketInput(
   if (replied) {
     messages.push({
       direction: MessageDirection.Outbound,
+      senderType: MessageSenderType.Agent,
+      deliveryStatus: MessageDeliveryStatus.Sent,
       messageId: ids[1]!,
       inReplyTo: ids[0]!,
       references: [ids[0]!],

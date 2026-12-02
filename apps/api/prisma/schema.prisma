@@ -25,26 +25,26 @@ enum UserRole {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @default(now()) @updatedAt
+  id              String    @id
+  name            String
+  email           String    @unique
+  emailVerified   Boolean   @default(false)
+  image           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
   // Admin plugin
-  role          UserRole  @default(agent)
-  banned        Boolean?  @default(false)
-  banReason     String?
-  banExpires    DateTime?
+  role            UserRole  @default(agent)
+  banned          Boolean?  @default(false)
+  banReason       String?
+  banExpires      DateTime?
   // Soft deletion: set when an admin deletes the user. Deleted users are
   // left out of the user list, can't be edited and can't sign in; the row
   // stays so their history (e.g. tickets) keeps its author.
-  deletedAt     DateTime?
-  sessions      Session[]
-  accounts      Account[]
+  deletedAt       DateTime?
+  sessions        Session[]
+  accounts        Account[]
   /// Outbound messages (replies) this user wrote.
-  messages      Message[]
+  messages        Message[]
   /// Tickets this user is assigned to work on.
   assignedTickets Ticket[]
 
@@ -52,17 +52,17 @@ model User {
 }
 
 model Session {
-  id        String   @id
-  expiresAt DateTime
-  token     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  ipAddress String?
-  userAgent String?
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
   // Admin plugin: id of the admin impersonating this session's user
   impersonatedBy String?
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("session")
@@ -154,6 +154,23 @@ enum MessageDirection {
   @@map("message_direction")
 }
 
+/// Who wrote a message.
+enum MessageSenderType {
+  customer
+  agent
+
+  @@map("message_sender_type")
+}
+
+/// Delivery of an agent's reply: pending until the email is sent.
+enum MessageDeliveryStatus {
+  pending
+  sent
+  failed
+
+  @@map("message_delivery_status")
+}
+
 model Ticket {
   id             String          @id @default(uuid(7))
   /// The title; at most TICKET_SUBJECT_MAX (200) characters.
@@ -186,31 +203,36 @@ model Ticket {
 }
 
 model Message {
-  id          String           @id @default(uuid(7))
-  ticketId    String
-  ticket      Ticket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  direction   MessageDirection
+  id             String                 @id @default(uuid(7))
+  ticketId       String
+  ticket         Ticket                 @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  direction      MessageDirection
+  /// Who wrote it: the customer (student) or an agent.
+  senderType     MessageSenderType
   /// The email's RFC 5322 Message-ID (with angle brackets). Unique, so a
   /// redelivered email is stored once; also how replies find their ticket.
-  messageId   String?          @unique
-  inReplyTo   String?
-  references  String[]
-  fromEmail   String
-  fromName    String?
-  subject     String
-  textBody    String?
-  htmlBody    String?
+  messageId      String?                @unique
+  inReplyTo      String?
+  references     String[]
+  fromEmail      String
+  fromName       String?
+  subject        String
+  textBody       String?
+  htmlBody       String?
   /// All email headers as [{ name, value }].
-  headers     Json?
+  headers        Json?
   /// Attachment metadata only ([{ name, contentType, size }]); the content
   /// is not stored yet.
-  attachments Json?
+  attachments    Json?
+  /// Whether an outbound message reached the student (pending until sent);
+  /// null for inbound ones.
+  deliveryStatus MessageDeliveryStatus?
   /// The agent who wrote an outbound message; null for inbound ones.
-  authorId    String?
-  author      User?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorId       String?
+  author         User?                  @relation(fields: [authorId], references: [id], onDelete: SetNull)
   /// When the email was sent (its Date header), if known.
-  sentAt      DateTime?
-  createdAt   DateTime         @default(now())
+  sentAt         DateTime?
+  createdAt      DateTime               @default(now())
 
   @@index([ticketId, createdAt])
   @@map("message")

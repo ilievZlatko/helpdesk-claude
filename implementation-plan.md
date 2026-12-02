@@ -108,11 +108,11 @@ These are working assumptions, not final decisions. They can be revisited withou
 - [x] 4.5 Reopen a `resolved` ticket when the student replies
 - [x] 4.6 Ignore duplicates (same `Message-ID`) and auto-replies (`Auto-Submitted` header, out-of-office)
 - [x] 4.7 Store attachments as metadata only for now; downloading them comes later
-- [ ] 4.8 `POST /tickets/:id/replies`: save an outbound message and enqueue sending
+- [ ] 4.8 `POST /tickets/:id/replies`: save an outbound message and enqueue sending (saving: done, with threading headers, as `pending`, from `SUPPORT_EMAIL`; enqueue sending: with 4.2/4.9)
 - [ ] 4.9 Outbound job: send through Postmark with correct threading headers, with retries
 - [ ] 4.10 Configure SPF/DKIM for the sending domain
-- [ ] 4.11 Reply composer on the ticket detail page
-- [ ] 4.12 Tests: new email → ticket, reply → same ticket, duplicate ignored (inbound: done in `test/email.e2e-spec.ts`; outbound replies to come)
+- [x] 4.11 Reply composer on the ticket detail page (under the thread; ⌘/Ctrl+Enter sends; off for closed tickets; unsent replies are marked "Not sent yet")
+- [ ] 4.12 Tests: new email → ticket, reply → same ticket, duplicate ignored (inbound: done in `test/email.e2e-spec.ts`; outbound replies: saving and threading done in `test/tickets.e2e-spec.ts`, sending to come)
 
 **Done when:** an email to the support address shows up as a ticket, the agent replies from the app, the student receives it, and the student's reply lands in the same ticket.
 

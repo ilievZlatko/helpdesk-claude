@@ -5,7 +5,9 @@ import {
   Inject,
   NotFoundException,
   Param,
+  HttpCode,
   Patch,
+  Post,
   Query,
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
@@ -15,21 +17,26 @@ import {
   ticketIdSchema,
   ticketListQuerySchema,
   ticketListResponseSchema,
+  ticketReplySchema,
   ticketUpdateSchema,
   type TicketAssigneesResponse,
   type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
+  type TicketReplyInput,
   type TicketUpdateInput,
 } from '@helpdesk/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import type { Auth } from '../auth/auth.js';
+import { TicketRepliesService } from './ticket-replies.service.js';
 import { TicketsService } from './tickets.service.js';
 
 @Controller('tickets')
 export class TicketsController {
   constructor(
     @Inject(TicketsService) private readonly tickets: TicketsService,
+    @Inject(TicketRepliesService)
+    private readonly replies: TicketRepliesService,
   ) {}
 
   /**
@@ -99,5 +106,31 @@ export class TicketsController {
     body: TicketUpdateInput,
   ): Promise<TicketDetail> {
     return ticketDetailSchema.parse(await this.tickets.update(id, body));
+  }
+
+  /**
+   * Adds the signed-in user's reply to the ticket's thread and returns the
+   * updated ticket (201). The reply waits as `pending` until email sending
+   * picks it up. 400 for a blank or too long reply, 404 for an unknown
+   * ticket, 409 for a closed one.
+   */
+  @Post(':id/replies')
+  @HttpCode(201)
+  async reply(
+    @Param('id', {
+      schema: ticketIdSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    id: string,
+    @Body({
+      schema: ticketReplySchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    { body }: TicketReplyInput,
+    @Session() session: UserSession<Auth>,
+  ): Promise<TicketDetail> {
+    return ticketDetailSchema.parse(
+      await this.replies.reply(id, body, session.user.id),
+    );
   }
 }

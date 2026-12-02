@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
+  messageDeliveryStatusSchema,
   messageDirectionSchema,
+  messageSenderTypeSchema,
   ticketCategorySchema,
   ticketStatusSchema,
   TicketStatus,
@@ -41,6 +43,8 @@ export const ticketMessageSchema = z.object({
   id: z.string().min(1),
   /** inbound: from the student; outbound: an agent's reply. */
   direction: messageDirectionSchema,
+  /** Who wrote it: the customer or an agent. */
+  senderType: messageSenderTypeSchema,
   fromEmail: z.string(),
   fromName: z.string().nullable(),
   subject: z.string(),
@@ -49,6 +53,8 @@ export const ticketMessageSchema = z.object({
   attachments: z.array(messageAttachmentSchema),
   /** The agent who wrote an outbound message. */
   author: ticketAssigneeSchema.nullable(),
+  /** For an outbound message: whether it reached the student; null inbound. */
+  deliveryStatus: messageDeliveryStatusSchema.nullable(),
   /** ISO 8601: when the email was sent (or received, if unknown). */
   sentAt: z.iso.datetime(),
 });
@@ -104,3 +110,24 @@ export const ticketUpdateSchema = z
   );
 
 export type TicketUpdateInput = z.infer<typeof ticketUpdateSchema>;
+
+/** Longest reply an agent can write, in characters. */
+export const TICKET_REPLY_MAX = 10_000;
+
+/**
+ * Body of `POST /api/tickets/:id/replies`: the reply's text (trimmed, not
+ * blank). Answers 201 with the updated `TicketDetail`.
+ */
+export const ticketReplySchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Write a reply first.')
+    .max(
+      TICKET_REPLY_MAX,
+      `Keep the reply under ${TICKET_REPLY_MAX} characters.`,
+    ),
+});
+
+export type TicketReplyFormValues = z.input<typeof ticketReplySchema>;
+export type TicketReplyInput = z.infer<typeof ticketReplySchema>;

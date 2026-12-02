@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react';
 import {
-  MessageDirection,
+  MessageDeliveryStatus,
+  MessageSenderType,
   type TicketDetail,
   type TicketMessage,
 } from '@helpdesk/shared';
 import {
   CaretLeftIcon,
+  ClockIcon,
   PaperclipIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 import { Link, useLocation } from 'react-router';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '@/modules/layouts/page-header';
 import { AssigneePicker } from './components/assignee-picker';
 import { CategorySelect } from './components/category-select';
+import { ReplyForm } from './components/reply-form';
 import { StatusSelect } from './components/status-select';
 import { formatDateTime, formatRelativeTime } from './relative-time';
 import {
@@ -136,18 +140,23 @@ function TicketContent({ ticket, currentUserId }: TicketContentProps) {
         <TicketPriorityBadge priority={ticket.priority} />
         <TicketCategoryBadge category={ticket.category} />
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-labelledby="ticket-messages" className="space-y-3">
-            <h2
-              id="ticket-messages"
-              className="text-lg font-semibold tracking-tight"
-            >
-              Messages{' '}
-              <span className="font-normal text-muted-foreground">
-                {ticket.messages.length}
-              </span>
-            </h2>
+      {/* The heading sits above both columns, so the first message and the
+          Details card start on the same line. */}
+      <div className="flex flex-col gap-3">
+        <h2
+          id="ticket-messages"
+          className="text-lg font-semibold tracking-tight"
+        >
+          Messages{' '}
+          <span className="font-normal text-muted-foreground">
+            {ticket.messages.length}
+          </span>
+        </h2>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <section
+            aria-labelledby="ticket-messages"
+            className="flex min-w-0 flex-col gap-3"
+          >
             {ticket.messages.length === 0 ? (
               <p className="text-muted-foreground">No messages yet.</p>
             ) : (
@@ -159,9 +168,10 @@ function TicketContent({ ticket, currentUserId }: TicketContentProps) {
                 ))}
               </ol>
             )}
+            <ReplyForm ticket={ticket} />
           </section>
+          <TicketDetailsCard ticket={ticket} currentUserId={currentUserId} />
         </div>
-        <TicketDetailsCard ticket={ticket} currentUserId={currentUserId} />
       </div>
     </div>
   );
@@ -180,15 +190,45 @@ function initials(name: string | null, email: string): string {
   );
 }
 
-/** One email in the thread: who sent it, when, the text and attachments. */
+/**
+ * Flags a reply that hasn't reached the student: still waiting to be sent,
+ * or failed. Nothing for sent replies and the student's emails.
+ */
+function DeliveryBadge({ status }: { status: MessageDeliveryStatus | null }) {
+  if (status === MessageDeliveryStatus.Pending) {
+    return (
+      <Badge
+        title="Saved in the ticket; the email to the student hasn't gone out yet."
+        className="shrink-0 bg-system-orange/15 text-label-orange dark:bg-system-orange/18"
+      >
+        <ClockIcon aria-hidden weight="bold" />
+        Not sent yet
+      </Badge>
+    );
+  }
+  if (status === MessageDeliveryStatus.Failed) {
+    return (
+      <Badge className="shrink-0 bg-system-red/12 text-label-red dark:bg-system-red/20">
+        <WarningCircleIcon aria-hidden weight="bold" />
+        Not delivered
+      </Badge>
+    );
+  }
+  return null;
+}
+
+/**
+ * One email in the thread: who sent it (the customer, or an agent with
+ * their name), when, the text and attachments.
+ */
 function MessageCard({ message }: { message: TicketMessage }) {
-  const inbound = message.direction === MessageDirection.Inbound;
-  const sender = inbound
+  const fromCustomer = message.senderType === MessageSenderType.Customer;
+  const sender = fromCustomer
     ? (message.fromName ?? message.fromEmail)
     : (message.author?.name ?? message.fromName ?? message.fromEmail);
   return (
     <article
-      aria-label={`${inbound ? 'Email from' : 'Reply from'} ${sender}`}
+      aria-label={`${fromCustomer ? 'Email from' : 'Reply from'} ${sender}`}
       className="glass flex flex-col gap-3 rounded-2xl p-4 sm:p-5"
     >
       <header className="flex items-start gap-3">
@@ -196,13 +236,13 @@ function MessageCard({ message }: { message: TicketMessage }) {
           <AvatarFallback
             className={cn(
               'text-xs font-medium',
-              inbound
+              fromCustomer
                 ? 'bg-linear-to-b from-[#a1a1a8] to-[#7c7c83] text-white'
                 : 'bg-system-blue/12 text-label-blue dark:bg-system-blue/20',
             )}
           >
             {initials(
-              inbound ? message.fromName : (message.author?.name ?? null),
+              fromCustomer ? message.fromName : (message.author?.name ?? null),
               message.fromEmail,
             )}
           </AvatarFallback>
@@ -211,7 +251,7 @@ function MessageCard({ message }: { message: TicketMessage }) {
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-medium">{sender}</span>
             <span className="truncate text-sm text-muted-foreground">
-              {inbound ? message.fromEmail : 'Agent reply'}
+              {fromCustomer ? message.fromEmail : 'Agent'}
             </span>
           </div>
           <time
@@ -221,6 +261,7 @@ function MessageCard({ message }: { message: TicketMessage }) {
             {formatDateTime(message.sentAt)}
           </time>
         </div>
+        <DeliveryBadge status={message.deliveryStatus} />
       </header>
       {message.textBody ? (
         <p className="max-w-[75ch] text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap">
