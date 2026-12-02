@@ -53,6 +53,7 @@ describe('Dashboard (e2e)', () => {
           create: [
             {
               direction: 'inbound',
+              senderType: 'customer',
               fromEmail: `${key}${domain}`,
               subject: key,
               createdAt,
@@ -61,6 +62,7 @@ describe('Dashboard (e2e)', () => {
               ? [
                   {
                     direction: 'outbound' as const,
+                    senderType: 'agent' as const,
                     fromEmail: 'support@example.com',
                     subject: `Re: ${key}`,
                     createdAt: repliedAt,

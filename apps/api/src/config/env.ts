@@ -9,6 +9,9 @@ export const DEV_DEFAULT_PASSWORDS: readonly string[] = [
   'helpdesk-dev-password',
 ];
 
+/** The support address replies come from outside production, when unset. */
+export const DEV_SUPPORT_EMAIL = 'support@example.com';
+
 /** Minimum admin password length in production. */
 export const PRODUCTION_ADMIN_PASSWORD_MIN = 16;
 
@@ -53,6 +56,12 @@ export const envSchema = z
     // production.
     INBOUND_EMAIL_WEBHOOK_USER: z.string().min(1).optional(),
     INBOUND_EMAIL_WEBHOOK_PASSWORD: z.string().min(16).optional(),
+    // Who agents' replies come from: the support address (also the domain of
+    // their Message-IDs, which students' replies thread on) and its display
+    // name. Required in production; development falls back to
+    // DEV_SUPPORT_EMAIL.
+    SUPPORT_EMAIL: z.email().optional(),
+    SUPPORT_NAME: z.string().trim().min(1).default('Support'),
     // Only used by the seed script (prisma/seed.ts) and the e2e setup.
     // The admin account the seed guarantees (required to seed).
     ADMIN_EMAIL: z.email().optional(),
@@ -119,6 +128,17 @@ export const envSchema = z
         code: 'custom',
         path: ['INBOUND_EMAIL_WEBHOOK_PASSWORD'],
         message: `Required in production, at least ${PRODUCTION_WEBHOOK_PASSWORD_MIN} characters (generate with \`openssl rand -base64 32\`)`,
+      });
+    }
+    if (
+      !env.SUPPORT_EMAIL ||
+      env.SUPPORT_EMAIL.toLowerCase().endsWith('@example.com')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SUPPORT_EMAIL'],
+        message:
+          'Required in production: the real support address replies come from',
       });
     }
     if (!env.CLIENT_IP_HEADER && !env.TRUSTED_PROXIES) {

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   InboundEmailOutcome,
   MessageDirection,
+  MessageSenderType,
   TICKET_SUBJECT_MAX,
   TicketStatus,
   truncateText,
@@ -76,6 +77,7 @@ export class InboundEmailService {
   private store(email: InboundEmail): Promise<InboundEmailResponse> {
     const message = {
       direction: MessageDirection.Inbound,
+      senderType: MessageSenderType.Customer,
       messageId: email.messageId,
       inReplyTo: email.inReplyTo,
       references: email.references,

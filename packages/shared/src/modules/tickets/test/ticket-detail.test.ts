@@ -1,5 +1,7 @@
 import {
+  TICKET_REPLY_MAX,
   canChangeStatus,
+  ticketReplySchema,
   ticketDetailSchema,
   ticketIdSchema,
   ticketUpdateSchema,
@@ -49,6 +51,7 @@ describe('ticketDetailSchema', () => {
       {
         id: 'm_1',
         direction: 'inbound',
+        senderType: 'customer',
         fromEmail: 'marcus@example.net',
         fromName: null,
         subject: 'Charged twice',
@@ -57,17 +60,20 @@ describe('ticketDetailSchema', () => {
           { name: 'receipt.pdf', contentType: 'application/pdf', size: 120 },
         ],
         author: null,
+        deliveryStatus: null,
         sentAt: '2026-11-30T10:00:00.000Z',
       },
       {
         id: 'm_2',
         direction: 'outbound',
+        senderType: 'agent',
         fromEmail: 'support@example.com',
         fromName: 'Support',
         subject: 'Re: Charged twice',
         textBody: null,
         attachments: [],
         author: { id: 'u_1', name: 'Priya Nair' },
+        deliveryStatus: 'sent',
         sentAt: '2026-11-30T12:00:00.000Z',
       },
     ],
@@ -75,6 +81,13 @@ describe('ticketDetailSchema', () => {
 
   it('accepts a ticket with its thread', () => {
     expect(ticketDetailSchema.parse(detail)).toEqual(detail);
+  });
+
+  it('rejects an unknown sender type', () => {
+    const messages = [{ ...detail.messages[0], senderType: 'robot' }];
+    expect(ticketDetailSchema.safeParse({ ...detail, messages }).success).toBe(
+      false,
+    );
   });
 
   it('rejects an unknown message direction', () => {
@@ -124,5 +137,26 @@ describe('canChangeStatus', () => {
     ['open', 'open', false],
   ] as const)('%s → %s: %s', (from, to, allowed) => {
     expect(canChangeStatus(from, to)).toBe(allowed);
+  });
+});
+
+describe('ticketReplySchema', () => {
+  it('trims the reply', () => {
+    expect(ticketReplySchema.parse({ body: '  Thanks!\n' })).toEqual({
+      body: 'Thanks!',
+    });
+  });
+
+  it.each([
+    [{ body: '   ' }, 'Write a reply first.'],
+    [{ body: 'x'.repeat(TICKET_REPLY_MAX + 1) }, 'Keep the reply under'],
+  ])('rejects %#', (input, message) => {
+    const result = ticketReplySchema.safeParse(input);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toContain(message);
+  });
+
+  it('rejects a missing body', () => {
+    expect(ticketReplySchema.safeParse({}).success).toBe(false);
   });
 });

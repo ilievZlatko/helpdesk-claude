@@ -207,6 +207,7 @@ describe('TicketsService.findOne', () => {
       {
         id: 'm_1',
         direction: 'inbound',
+        senderType: 'customer',
         fromEmail: 'student@example.com',
         fromName: null,
         subject: 'Cannot log in',
@@ -214,6 +215,7 @@ describe('TicketsService.findOne', () => {
         attachments: [
           { name: 'screen.png', contentType: 'image/png', size: 2048 },
         ],
+        deliveryStatus: null,
         sentAt: new Date('2026-11-30T09:59:00.000Z'),
         createdAt: new Date('2026-11-30T10:00:00.000Z'),
         author: null,
@@ -221,11 +223,13 @@ describe('TicketsService.findOne', () => {
       {
         id: 'm_2',
         direction: 'outbound',
+        senderType: 'agent',
         fromEmail: 'support@example.com',
         fromName: 'Support',
         subject: 'Re: Cannot log in',
         textBody: 'Try resetting it.',
         attachments: null,
+        deliveryStatus: 'sent',
         sentAt: null,
         createdAt: new Date('2026-11-30T12:00:00.000Z'),
         author: { id: 'u_1', name: 'Maya Thompson' },
@@ -253,6 +257,7 @@ describe('TicketsService.findOne', () => {
         {
           id: 'm_1',
           direction: 'inbound',
+          senderType: 'customer',
           fromEmail: 'student@example.com',
           fromName: null,
           subject: 'Cannot log in',
@@ -261,11 +266,13 @@ describe('TicketsService.findOne', () => {
             { name: 'screen.png', contentType: 'image/png', size: 2048 },
           ],
           author: null,
+          deliveryStatus: null,
           sentAt: '2026-11-30T09:59:00.000Z',
         },
         {
           id: 'm_2',
           direction: 'outbound',
+          senderType: 'agent',
           fromEmail: 'support@example.com',
           fromName: 'Support',
           subject: 'Re: Cannot log in',
@@ -273,6 +280,7 @@ describe('TicketsService.findOne', () => {
           // Stored as null: none.
           attachments: [],
           author: { id: 'u_1', name: 'Maya Thompson' },
+          deliveryStatus: 'sent',
           // No Date header: when it arrived.
           sentAt: '2026-11-30T12:00:00.000Z',
         },

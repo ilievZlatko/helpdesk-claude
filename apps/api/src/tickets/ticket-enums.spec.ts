@@ -1,11 +1,15 @@
 import {
+  MessageDeliveryStatus,
   MessageDirection,
+  MessageSenderType,
   TicketCategory,
   TicketPriority,
   TicketStatus,
 } from '@helpdesk/shared';
 import {
+  MessageDeliveryStatus as PrismaMessageDeliveryStatus,
   MessageDirection as PrismaMessageDirection,
+  MessageSenderType as PrismaMessageSenderType,
   TicketCategory as PrismaTicketCategory,
   TicketPriority as PrismaTicketPriority,
   TicketStatus as PrismaTicketStatus,
@@ -18,6 +22,8 @@ describe.each([
   ['TicketCategory', TicketCategory, PrismaTicketCategory],
   ['TicketPriority', TicketPriority, PrismaTicketPriority],
   ['MessageDirection', MessageDirection, PrismaMessageDirection],
+  ['MessageSenderType', MessageSenderType, PrismaMessageSenderType],
+  ['MessageDeliveryStatus', MessageDeliveryStatus, PrismaMessageDeliveryStatus],
 ])('%s', (_, shared, prisma) => {
   // Same order too: Postgres sorts enums in declaration order (priority
   // sorting relies on it).

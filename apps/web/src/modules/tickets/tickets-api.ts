@@ -12,9 +12,10 @@ import {
   type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
+  type TicketReplyInput,
   type TicketUpdateInput,
 } from '@helpdesk/shared';
-import { getJson, patchJson } from '@/lib/api';
+import { getJson, patchJson, postJson } from '@/lib/api';
 import { ticketListSearchParams } from './ticket-list-params';
 
 /** Query keys for tickets; invalidate `ticketsQueryKey` after changing one. */
@@ -113,6 +114,43 @@ export function useUpdateTicket(id: string) {
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     // It may have changed meanwhile (e.g. closed by someone else): show that.
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: ticketQueryKey(id) }),
+  });
+}
+
+/**
+ * `POST /api/tickets/:id/replies`: adds the signed-in agent's reply to the
+ * thread and returns the ticket. Rejects with `HttpError` 400 for a blank or
+ * too long reply, 404 for an unknown ticket and 409 for a closed one.
+ */
+export function replyToTicket(
+  id: string,
+  input: TicketReplyInput,
+): Promise<TicketDetail> {
+  return postJson(
+    `/api/tickets/${encodeURIComponent(id)}/replies`,
+    input,
+    ticketDetailSchema,
+  );
+}
+
+/**
+ * Replies to a ticket: shows the reply in the thread right away (the answer
+ * is the updated ticket), then refetches the list and the dashboard (a reply
+ * can assign the ticket). After a failure it refetches the ticket.
+ */
+export function useReplyToTicket(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TicketReplyInput) => replyToTicket(id, input),
+    onSuccess: (ticket) => {
+      queryClient.setQueryData(ticketQueryKey(id), ticket);
+      void queryClient.invalidateQueries({
+        queryKey: [...ticketsQueryKey, 'list'],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
     onError: () =>
       queryClient.invalidateQueries({ queryKey: ticketQueryKey(id) }),
   });

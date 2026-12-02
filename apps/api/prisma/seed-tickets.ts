@@ -4,12 +4,15 @@
 // Student addresses use the reserved example domains (example.com/.org/.net,
 // RFC 2606), so a reply sent from a seeded ticket can never reach a real inbox.
 import {
+  MessageDeliveryStatus,
   MessageDirection,
+  MessageSenderType,
   TicketCategory,
   TicketPriority,
   TicketStatus,
 } from '@helpdesk/shared';
 import type { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
+import { textToHtml } from '../src/email/text-to-html.js';
 import { SEED_USERS } from './seed-users.js';
 
 export const SUPPORT_ADDRESS = 'support@lumen-academy.example.com';
@@ -699,15 +702,6 @@ function seedMessageId(ticket: SeedTicket, index: number): string {
   return `<seed-${ticket.key}-${index + 1}@${host}>`;
 }
 
-function toHtml(text: string): string {
-  const escape = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return text
-    .split(/\n{2,}/)
-    .map((p) => `<p>${escape(p).replace(/\n/g, '<br>')}</p>`)
-    .join('\n');
-}
-
 /** The ticket and its messages as a Prisma create input. */
 export function ticketCreateInput(
   ticket: SeedTicket,
@@ -736,6 +730,9 @@ export function ticketCreateInput(
 
     return {
       direction: inbound ? MessageDirection.Inbound : MessageDirection.Outbound,
+      senderType: inbound
+        ? MessageSenderType.Customer
+        : MessageSenderType.Agent,
       messageId: ids[i]!,
       inReplyTo: references.at(-1) ?? null,
       references,
@@ -743,7 +740,7 @@ export function ticketCreateInput(
       fromName,
       subject,
       textBody: message.text,
-      htmlBody: toHtml(message.text),
+      htmlBody: textToHtml(message.text),
       headers: [
         { name: 'From', value: `"${fromName}" <${fromEmail}>` },
         { name: 'To', value: toEmail },
@@ -761,6 +758,7 @@ export function ticketCreateInput(
         []) as unknown as Prisma.InputJsonValue,
       sentAt,
       createdAt: sentAt,
+      ...(!inbound && { deliveryStatus: MessageDeliveryStatus.Sent }),
       ...(authorId && { author: { connect: { id: authorId } } }),
     } satisfies Prisma.MessageCreateWithoutTicketInput;
   });

@@ -105,6 +105,7 @@ describe('Inbound email webhook (e2e)', () => {
     expect(ticket.messages).toHaveLength(1);
     expect(ticket.messages[0]).toMatchObject({
       direction: 'inbound',
+      senderType: 'customer',
       messageId: id('first'),
       fromEmail: student,
       textBody: 'Hello, I cannot log in.',

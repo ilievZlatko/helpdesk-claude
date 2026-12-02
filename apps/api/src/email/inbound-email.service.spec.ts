@@ -85,6 +85,7 @@ describe('InboundEmailService', () => {
         messages: {
           create: expect.objectContaining({
             direction: 'inbound',
+            senderType: 'customer',
             messageId: '<reply@uni.edu>',
             textBody: 'Still broken',
           }),
