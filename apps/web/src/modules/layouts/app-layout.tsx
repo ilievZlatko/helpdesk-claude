@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Outlet } from 'react-router';
 import {
   SidebarInset,
@@ -9,7 +10,6 @@ import { cn } from '@/lib/utils';
 import { UserMenu } from '@/modules/auth/user-menu';
 import { ThemeSwitch } from '@/modules/theme/theme-switch';
 import { AppSidebar } from './app-sidebar';
-import { HeaderSearch } from './header-search';
 import { NotificationsMenu } from './notifications-menu';
 
 /**
@@ -24,7 +24,15 @@ import { NotificationsMenu } from './notifications-menu';
 const headerIconButton =
   'border-0 bg-transparent text-foreground/80 shadow-none hover:bg-fill hover:text-foreground';
 
-export function AppLayout() {
+export function AppLayout({
+  search,
+}: {
+  /**
+   * The search field in the middle of the toolbar (the search module's
+   * `GlobalSearch`, passed in by `App` so this module needn't depend on it).
+   */
+  search?: ReactNode;
+}) {
   return (
     <SidebarProvider
       // Expanded width (shadcn's default is 16rem).
@@ -42,7 +50,9 @@ export function AppLayout() {
               className={cn('size-8 rounded-full', headerIconButton)}
             />
           </div>
-          <HeaderSearch className="mx-auto" />
+          <div className="mx-auto flex w-full max-w-md justify-center">
+            {search}
+          </div>
           <div className="glass flex shrink-0 items-center gap-0.5 rounded-full p-1">
             <NotificationsMenu className={headerIconButton} />
             <ThemeSwitch className={headerIconButton} />

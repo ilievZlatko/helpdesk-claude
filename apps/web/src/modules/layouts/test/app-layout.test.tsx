@@ -124,13 +124,22 @@ describe('AppLayout sidebar', () => {
 });
 
 describe('AppLayout header', () => {
-  it('has a search field (not wired up yet)', () => {
-    renderLayout();
-
-    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveAttribute(
-      'placeholder',
-      'Search…',
+  it('puts the search it is given in the toolbar', () => {
+    renderWithQuery(
+      <ThemeProvider>
+        <MemoryRouter>
+          <Routes>
+            <Route element={<AppLayout search={<input aria-label="Find" />} />}>
+              <Route index element={<p>Home page</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>,
     );
+
+    expect(
+      within(screen.getByRole('banner')).getByRole('textbox', { name: 'Find' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the bell, then the theme switch, then the avatar', () => {
