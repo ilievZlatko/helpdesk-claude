@@ -9,12 +9,14 @@ import {
   ticketDetailSchema,
   ticketListResponseSchema,
   ticketReplyPolishResponseSchema,
+  ticketSummarySchema,
   type TicketAssignee,
   type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
   type TicketReplyInput,
   type TicketReplyPolishInput,
+  type TicketSummary,
   type TicketUpdateInput,
 } from '@helpdesk/shared';
 import { getJson, patchJson, postJson } from '@/lib/api';
@@ -182,4 +184,22 @@ export function usePolishReply(id: string) {
   return useMutation({
     mutationFn: (input: TicketReplyPolishInput) => polishReply(id, input),
   });
+}
+
+/**
+ * `POST /api/tickets/:id/summary`: a fresh AI summary of the ticket and its
+ * thread; nothing is saved. Rejects with `HttpError` 404 for an unknown
+ * ticket, 502 when the AI fails and 503 when it isn't set up.
+ */
+export function summarizeTicket(id: string): Promise<TicketSummary> {
+  return postJson(
+    `/api/tickets/${encodeURIComponent(id)}/summary`,
+    {},
+    ticketSummarySchema,
+  );
+}
+
+/** Summarizes ticket `id` with AI, anew on each call. */
+export function useSummarizeTicket(id: string) {
+  return useMutation({ mutationFn: () => summarizeTicket(id) });
 }

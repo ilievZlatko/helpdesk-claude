@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TICKET_REPLY_MAX } from '@helpdesk/shared';
-import { EDITING_MODEL } from '../ai/ai-options.js';
+import { FAST_MODEL } from '../ai/ai-options.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -131,7 +131,7 @@ export class ReplyPolishService {
     let result;
     try {
       result = await this.ai.generateText({
-        model: EDITING_MODEL,
+        model: FAST_MODEL,
         label: 'polish-reply',
         instructions: REPLY_POLISH_INSTRUCTIONS,
         prompt: polishPrompt(draft, {
