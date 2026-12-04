@@ -3,7 +3,8 @@ import type { AiModuleOptions, AiUsageEvent } from '@nestjs/ai';
 import { Logger } from '@nestjs/common';
 
 /**
- * The model for quick, light tasks (polishing replies, summarizing tickets):
+ * The model for quick, light tasks (polishing replies, summarizing and
+ * classifying tickets):
  * Claude Haiku 5.5, the cheapest current Claude model, which does them well.
  */
 export const FAST_MODEL = 'fast';

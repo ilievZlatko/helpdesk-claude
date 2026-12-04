@@ -102,7 +102,7 @@ These are working assumptions, not final decisions. They can be revisited withou
 **Goal:** real emails create tickets, and agents reply by email from the app.
 
 - [ ] 4.1 Set up a Postmark account, a support address, and inbound forwarding to a development tunnel (e.g. ngrok)
-- [ ] 4.2 Set up pg-boss in a `JobsModule`
+- [x] 4.2 Set up pg-boss in a `JobsModule` (`src/jobs/`: queues and their retry policies in `queues.ts`, created on start; `JobsService.send()` / `work()`; graceful stop on shutdown)
 - [ ] 4.3 `POST /webhooks/email/inbound`: verify the webhook, store the raw payload, enqueue a job, and return 200 immediately (done without the queue: HTTP Basic auth, then the email is stored as a ticket message within the request; Postmark retries failures and duplicates are ignored. Move to a job with 4.2)
 - [x] 4.4 Inbound job: parse the email; create a new ticket or attach to an existing one using `In-Reply-To` / `References` (in `InboundEmailService`, run by the webhook for now; replies attach only when the sender is the ticket's requester, and a reply to a closed ticket opens a new one)
 - [x] 4.5 Reopen a `resolved` ticket when the student replies
@@ -125,8 +125,8 @@ These are working assumptions, not final decisions. They can be revisited withou
 - [ ] 5.1 `AiModule` with an Anthropic client (`claude-opus-5-5`); API key loaded from config
 - [ ] 5.2 Define the structured output schema: `category` (enum), `priority` (enum), `summary`, `draft_reply`
 - [ ] 5.3 Write the system prompt for classification and summarization
-- [ ] 5.4 AI job: runs after a ticket is created; saves the category, priority and summary on the ticket
-- [ ] 5.5 Handle failures: retries, refusals, timeouts; leave the ticket unclassified rather than blocking it
+- [ ] 5.4 AI job: runs after a ticket is created; saves the category, priority and summary on the ticket (category: done, `classify-ticket` queue, `TicketClassificationService` on Claude Haiku 5.5 from the subject and first email, queued by the inbound webhook after the ticket is saved; priority and summary to come)
+- [ ] 5.5 Handle failures: retries, refusals, timeouts; leave the ticket unclassified rather than blocking it (classification: done; model outages fail the job, which retries 3 times with backoff; unusable answers and a missing API key leave the ticket unclassified; a category set by an agent is never overwritten)
 - [ ] 5.6 Log the model, token usage, and latency for each AI call (for cost tracking)
 - [ ] 5.7 Re-run the summary when new messages arrive on a ticket
 - [ ] 5.8 Show the AI summary on the ticket detail page
