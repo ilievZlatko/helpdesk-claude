@@ -49,7 +49,7 @@ These are working assumptions, not final decisions. They can be revisited withou
 - [ ] 1.9 Clean up expired sessions (scheduled job, or confirm better-auth's own cleanup is enough)
 - [x] 1.10 Login page in `web` (React Hook Form + shared Zod schema)
 - [x] 1.11 Auth state in `web` (better-auth React client, `useSession`), protected routes, logout button
-- [ ] 1.12 App shell layout: sidebar navigation, header with current user (header with name and sign-out: done in `AppLayout`)
+- [x] 1.12 App shell layout: sidebar navigation, header with current user (`AppLayout`: collapsible glass sidebar, header with search, notifications, theme switch and the avatar menu)
 - [x] 1.13 Tests: sign-up disabled, sign-in success/failure, sign-out, global guard (`test/auth.e2e-spec.ts`)
 - [ ] 1.14 Tests: expired session (role guard: done in `test/auth.e2e-spec.ts`)
 
@@ -61,14 +61,14 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 **Goal:** the admin can create and manage agents.
 
-- [ ] 2.1 Shared Zod schemas for create/update user
+- [x] 2.1 Shared Zod schemas for create/update user (`createUserSchema`, `updateUserSchema` in `packages/shared`)
 - [x] 2.2 `GET /users`: list users (admin only): `GET /api/users`, sorted by name, with role and status (active, or deactivated = banned through the better-auth admin plugin)
-- [ ] 2.3 `POST /users`: create an agent with an initial password (admin only)
-- [ ] 2.4 `PATCH /users/:id`: update name/email, activate/deactivate (admin only)
-- [ ] 2.5 When an agent is deactivated, revoke all their sessions and block login
+- [x] 2.3 `POST /users`: create an agent with an initial password (admin only; 409 when the email is taken)
+- [ ] 2.4 `PATCH /users/:id`: update name/email, activate/deactivate (admin only) (name, email and an optional new password: done; agents are removed with `DELETE /users/:id`, a soft delete, instead of deactivated)
+- [ ] 2.5 When an agent is deactivated, revoke all their sessions and block login (on delete: done, sessions end and their open and resolved tickets go back to the queue)
 - [x] 2.6 Users page in `web`: table of users with role and status (admin-only `/users` route; `modules/users/`)
-- [ ] 2.7 Create-agent dialog
-- [ ] 2.8 Edit / deactivate actions
+- [x] 2.7 Create-agent dialog (`modules/users/create-user-dialog.tsx`; Playwright: `users/create-user.spec.ts`)
+- [ ] 2.8 Edit / deactivate actions (edit and delete dialogs: done, Playwright: `users/edit-user.spec.ts`, `users/delete-user.spec.ts`; deactivate: replaced by delete)
 - [x] 2.9 Hide the admin navigation from agents (the Users item in the sidebar shows only for admins; `/users` sends agents home)
 - [ ] 2.10 Tests: agents cannot reach user endpoints; a deactivated user cannot log in
 
@@ -122,12 +122,12 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 **Goal:** every new ticket is classified and summarized automatically.
 
-- [ ] 5.1 `AiModule` with an Anthropic client (`claude-opus-5-5`); API key loaded from config
+- [x] 5.1 `AiModule` with an Anthropic client (`claude-opus-5-5`); API key loaded from config (`@nestjs/ai` with `@ai-sdk/anthropic`, options in `src/ai/ai-options.ts`; every feature uses Claude Haiku 5.5 for now; `ANTHROPIC_API_KEY` optional)
 - [ ] 5.2 Define the structured output schema: `category` (enum), `priority` (enum), `summary`, `draft_reply`
 - [ ] 5.3 Write the system prompt for classification and summarization
 - [ ] 5.4 AI job: runs after a ticket is created; saves the category, priority and summary on the ticket (category: done, `classify-ticket` queue, `TicketClassificationService` on Claude Haiku 5.5 from the subject and first email, queued by the inbound webhook after the ticket is saved; priority and summary to come)
 - [ ] 5.5 Handle failures: retries, refusals, timeouts; leave the ticket unclassified rather than blocking it (classification: done; model outages fail the job, which retries 3 times with backoff; unusable answers and a missing API key leave the ticket unclassified; a category set by an agent is never overwritten)
-- [ ] 5.6 Log the model, token usage, and latency for each AI call (for cost tracking)
+- [ ] 5.6 Log the model, token usage, and latency for each AI call (for cost tracking) (model, tokens and cost: done, `logAiUsage`; latency to come)
 - [ ] 5.7 Re-run the summary when new messages arrive on a ticket
 - [ ] 5.8 Show the AI summary on the ticket detail page
 - [ ] 5.9 Mark categories and priorities set by the AI vs. by an agent; agent corrections are kept
@@ -192,7 +192,7 @@ These are working assumptions, not final decisions. They can be revisited withou
 
 **Goal:** the system is deployed, secured, and observable.
 
-- [ ] 9.1 Dockerfile(s) for the API (with workers) and the static web build
+- [x] 9.1 Dockerfile(s) for the API (with workers) and the static web build (multi-stage `Dockerfile`, targets `api` and `web` behind nginx; built and smoke-tested in CI)
 - [ ] 9.2 Provision managed Postgres and the hosting service; set production secrets
 - [ ] 9.3 Run migrations and the admin seed in the deploy pipeline
 - [ ] 9.4 Point the Postmark inbound webhook at production
@@ -201,7 +201,7 @@ These are working assumptions, not final decisions. They can be revisited withou
 - [ ] 9.7 Database backups
 - [ ] 9.8 Playwright end-to-end tests for the main flows: login, manage agents, receive email, reply
 - [ ] 9.9 Data retention and privacy review for student data sent to the AI provider
-- [ ] 9.10 README: local setup, environment variables, deployment steps
+- [ ] 9.10 README: local setup, environment variables, deployment steps (local setup, environment variables and the Docker images: done; deployment steps once there is a host)
 
 **Done when:** production receives real support email and the team uses it day to day.
 

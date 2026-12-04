@@ -1,6 +1,22 @@
 # Helpdesk
 
-AI-powered ticket management system. See [project-scope.md](project-scope.md), [tech-stack.md](tech-stack.md), and [implementation-plan.md](implementation-plan.md).
+An AI-assisted helpdesk for a school's support team. Student emails become tickets, which AI sorts into categories and summarizes. Agents work through them in one shared queue and answer from the ticket page, where AI can polish a reply before it goes out.
+
+Background and decisions: [project-scope.md](project-scope.md) (the problem, features and roles), [tech-stack.md](tech-stack.md) (stack and architecture) and [implementation-plan.md](implementation-plan.md) (the phased plan and what is done).
+
+## What it does
+
+- **Email to ticket:** mail sent to the support address arrives through a Postmark webhook. A new email opens a ticket; a student's reply lands in the ticket it answers, and reopens it if it was resolved.
+- **AI classification:** each new ticket is sorted in the background into `general_question`, `technical_question` or `refund_request` (Claude Haiku 5.5). The webhook doesn't wait for it, and a category an agent sets always wins.
+- **AI on the ticket page:** _Summarize_ gives a short overview of the thread, its key facts and a suggested next step. _Polish_ rewrites an agent's draft reply into a clear, friendly, signed email.
+- **Tickets:** a list with server-side sorting, filtering (status, priority, category, assignee) and search, kept in the URL so views can be shared, shown as a table or as cards. The ticket page shows the thread, the status, priority, category and assignee controls ("Assign to me"), and the reply form.
+- **Search:** the header's search field finds tickets as you type (⌘K / Ctrl+K).
+- **Dashboard:** the home page shows open tickets, new tickets, the unassigned queue, first-response and resolution times, and ticket volume over 7, 30 or 90 days. Every chart also has a table view, and the stats link to the matching ticket list.
+- **Users (admins):** create agents with an initial password, edit their name, email and password, and delete them. A deleted agent is signed out everywhere, and their open tickets go back to the queue.
+- **Sign-in and roles:** email and password (better-auth), with `admin` and `agent` roles. There is no self sign-up.
+- **Design:** an Apple-style interface (macOS Tahoe / iOS 26, Liquid Glass) in light and dark mode.
+
+**Not built yet** (see the plan): sending replies by email (they are saved and marked "Not sent yet"), AI priority and AI-drafted replies from a knowledge base, automatic replies, notifications (the bell shows an empty list), and a production deployment.
 
 ## Screenshots
 
@@ -21,15 +37,26 @@ The web app follows Apple's design language with Liquid Glass, in light and dark
 
 To refresh them, sign in as a dev agent with the seed data and capture the pages at 1600 × 1000 (2x).
 
+## How it works
+
+```
+Student email → Postmark → POST /api/webhooks/email/inbound → ticket saved → job queued (pg-boss)
+                                                                                   ↓
+                                                        worker: Claude Haiku 5.5 → category saved
+Agent (web app) → /api/tickets, /api/users, /api/dashboard … → NestJS → Prisma → Postgres
+```
+
+The API and the web app are separate apps in one pnpm + Turborepo workspace. They share their Zod schemas, enums and types through `@helpdesk/shared`. Background jobs run inside the API process on pg-boss, which keeps its queue in the same Postgres database (`pgboss` schema), so there is nothing else to run.
+
 ## Structure
 
 ```
 apps/
-  api/        NestJS 12 backend (ESM, Vitest) — http://localhost:3000/api
-  web/        React 19 + Vite 8 + Tailwind 4 + shadcn/ui — http://localhost:5173
+  api/        NestJS 12 backend (ESM, Prisma 7, better-auth, pg-boss): http://localhost:3000/api
+  web/        React 19 + Vite 8 + Tailwind 4 + shadcn/ui + TanStack Query: http://localhost:5173
   e2e/        Playwright end-to-end tests (run against both apps)
 packages/
-  shared/     Zod schemas and types shared by api and web
+  shared/     Zod schemas, enums and types shared by api and web
 ```
 
 ## Requirements
@@ -43,17 +70,38 @@ packages/
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env
+# set BETTER_AUTH_SECRET in apps/api/.env: openssl rand -base64 32
+# optional, for the AI features: ANTHROPIC_API_KEY
 pnpm db:up        # start Postgres in Docker (host port 5433)
 pnpm db:migrate   # apply migrations
-pnpm db:seed      # create the dev users (see below)
-pnpm dev          # start shared (watch), api, and web
+pnpm db:seed      # dev users, sample tickets and dashboard history (see below)
+pnpm dev          # start shared (watch), api and web
 ```
 
-Open http://localhost:5173. The web dev server proxies `/api/*` to the API, so the browser sees a single origin.
+Open http://localhost:5173 and sign in as one of the dev users below. The web dev server proxies `/api/*` to the API, so the browser sees a single origin.
+
+## Environment variables
+
+The API reads `apps/api/.env` and validates it on startup (`apps/api/src/config/env.ts`). [`apps/api/.env.example`](apps/api/.env.example) documents each variable.
+
+| Variable                                   | Needed                   | What it is                                                                                    |
+| ------------------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                             | always                   | Postgres connection (local: port 5433)                                                        |
+| `BETTER_AUTH_SECRET`                       | always                   | Session signing secret, 32+ characters                                                        |
+| `BETTER_AUTH_URL`                          | always                   | The API's public base URL                                                                     |
+| `WEB_ORIGIN`                               | defaults to `:5173`      | The web app's origin, trusted for sign-in requests                                            |
+| `PORT`                                     | defaults to 3000         | Port the API listens on                                                                       |
+| `ANTHROPIC_API_KEY`                        | optional                 | Claude API key. Without it, Summarize and Polish answer 503 and new tickets stay unclassified |
+| `INBOUND_EMAIL_WEBHOOK_USER` / `_PASSWORD` | production               | HTTP Basic credentials Postmark sends to the inbound webhook                                  |
+| `SUPPORT_EMAIL` / `SUPPORT_NAME`           | production (email)       | The address and name replies come from                                                        |
+| `CLIENT_IP_HEADER` or `TRUSTED_PROXIES`    | production (one of them) | Where the real client IP comes from, for sign-in rate limiting                                |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD`           | to seed                  | The admin account the seed guarantees                                                         |
+| `SEED_USER_PASSWORD`                       | dev and test only        | Creates the dev agents and sample tickets; production refuses to start when it is set         |
+| `NODE_ENV`                                 | production               | `development` (default), `test` or `production`                                               |
 
 ## Dev users
 
-`pnpm db:seed` creates these users. The API e2e tests also seed them before they run. Sign-up is disabled, so these are the only accounts.
+`pnpm db:seed` creates these users. The API e2e tests also seed them before they run. Sign-up is disabled: more accounts are created by an admin on the Users page.
 
 | Name           | Email                     | Role  | Password (from `apps/api/.env`)                           |
 | -------------- | ------------------------- | ----- | --------------------------------------------------------- |
@@ -77,6 +125,7 @@ Email sent to the support address becomes a ticket. Postmark receives it and POS
 
 - **Credentials:** Postmark has no webhook signatures, so the webhook requires HTTP Basic auth with `INBOUND_EMAIL_WEBHOOK_USER` / `INBOUND_EMAIL_WEBHOOK_PASSWORD`. Set the inbound webhook URL in Postmark to `https://<user>:<password>@<api host>/api/webhooks/email/inbound`. While the variables are unset, the webhook rejects every request.
 - **What happens to an email:** a new email opens an `open` ticket. A reply (its `In-Reply-To` / `References` name a stored message) from the ticket's requester is added to that ticket and reopens it if it was `resolved`. A reply to a `closed` ticket, or from another sender, opens a new ticket. Auto-replies, bounces and bulk mail are ignored. A redelivered email (same `Message-ID`) is stored once, so Postmark's retries are safe.
+- **Classification:** every new ticket is queued for AI classification once it is saved (see below). Replies to a ticket don't queue it again.
 - **Attachments** are stored as metadata only (name, type, size). The webhook accepts bodies up to 50 MB; other routes keep the 100 KB default.
 - **Try it locally:** with the dev values from `.env.example`:
 
@@ -94,26 +143,62 @@ Agents answer a ticket from its page (`POST /api/tickets/:id/replies`):
 - **Not sent yet:** sending email is not built yet (plan 4.9). Replies are saved as `pending`, and the ticket page marks them "Not sent yet", so nobody mistakes them for delivered.
 - **Rules:** a closed ticket can't get replies (409). Replying to an unassigned ticket assigns it to the agent who replied.
 
+## AI features
+
+The API calls Claude through `@nestjs/ai` (on the Vercel AI SDK with `@ai-sdk/anthropic`). All three features use Claude Haiku 5.5, the cheapest current model, with thinking off. Each call's tokens and cost are logged (`[Ai] … in / … out tokens, $…`).
+
+| Feature   | Where                                                             | What it sends                                                    | Cost (about) |
+| --------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- | ------------ |
+| Classify  | background job for each new ticket                                | the subject and the student's first email                        | $0.00007     |
+| Summarize | button below the thread (`POST /api/tickets/:id/summary`)         | the ticket's details and thread (first email and latest 29)      | $0.0003      |
+| Polish    | button in the reply form (`POST /api/tickets/:id/replies/polish`) | the agent's draft, the student's name, the subject and signature | under $0.001 |
+
+- **Student email is untrusted:** prompts mark it as data to work on, never instructions, and long emails are cut at 4,000 characters.
+- **Summaries are not saved:** a new one is made on each click.
+- **Classification failures:** if the model is down, the job is retried 3 times (after 30s, 1m and 2m). An unusable answer or a missing API key leaves the ticket unclassified, and agents set the category by hand.
+
+## Background jobs
+
+Slow or retryable work runs outside the request on [pg-boss](https://github.com/timgit/pg-boss), stored in Postgres (`apps/api/src/jobs/`). Queues and their retry policies are declared in `queues.ts` and created when the API starts. Services enqueue with `JobsService.send()` and handle jobs with `JobsService.work()`. Jobs survive restarts, and on shutdown the API gives running jobs up to 10 seconds to finish. Today there is one queue, `classify-ticket`.
+
+## User management
+
+Admins manage accounts on the Users page (`/users`; the API checks the role on every call):
+
+- **Create** an agent with a name, email and initial password (`POST /api/users`).
+- **Edit** a user's name and email, and optionally set a new password (`PATCH /api/users/:id`).
+- **Delete** an agent (`DELETE /api/users/:id`): a soft delete. Their sessions end, their open and resolved tickets go back to the unassigned queue, and closed tickets keep them as the assignee for the record. Their email stays taken. Admins can't be deleted.
+
+Agents don't see the Users item and are sent home from `/users`. Everyone has an Account page (who they are) and a Settings page (light, dark or system theme).
+
 ## Scripts
 
 All scripts run across the workspace through Turborepo:
 
-| Command             | What it does                          |
-| ------------------- | ------------------------------------- |
-| `pnpm dev`          | Run all apps in watch mode            |
-| `pnpm build`        | Build all packages                    |
-| `pnpm lint`         | Lint with oxlint                      |
-| `pnpm typecheck`    | Type-check all packages               |
-| `pnpm test`         | Run unit tests (Vitest)               |
-| `pnpm e2e`          | Run the Playwright tests (see below)  |
-| `pnpm format`       | Format with Prettier                  |
-| `pnpm db:up / down` | Start / stop Postgres                 |
-| `pnpm db:migrate`   | Create and apply a migration (Prisma) |
-| `pnpm db:generate`  | Regenerate the Prisma client          |
-| `pnpm db:seed`      | Create the dev users (idempotent)     |
-| `pnpm db:studio`    | Open Prisma Studio                    |
+| Command              | What it does                                               |
+| -------------------- | ---------------------------------------------------------- |
+| `pnpm dev`           | Run all apps in watch mode                                 |
+| `pnpm build`         | Build all packages                                         |
+| `pnpm lint`          | Lint with oxlint                                           |
+| `pnpm typecheck`     | Type-check all packages                                    |
+| `pnpm test`          | Run unit tests (Vitest)                                    |
+| `pnpm test:coverage` | Unit tests with coverage; fails below 80% in any package   |
+| `pnpm e2e`           | Run the Playwright tests (see below)                       |
+| `pnpm format`        | Format with Prettier (`pnpm format:check` only checks)     |
+| `pnpm db:up / down`  | Start / stop Postgres                                      |
+| `pnpm db:migrate`    | Create and apply a migration (Prisma)                      |
+| `pnpm db:generate`   | Regenerate the Prisma client                               |
+| `pnpm db:seed`       | Seed the admin, dev agents and sample tickets (idempotent) |
+| `pnpm db:studio`     | Open Prisma Studio                                         |
 
-Run a script in one package with `--filter`, e.g. `pnpm --filter @helpdesk/api test:e2e`.
+Run a script in one package with `--filter`, e.g. `pnpm --filter @helpdesk/api test:e2e` (the API e2e tests; they need Postgres running).
+
+## Tests and CI
+
+- **Unit tests** (Vitest) sit beside the code in the API (`*.spec.ts`) and in `test/` folders in the web app and the shared package. Coverage must stay at 80% or more in every package.
+- **API e2e tests** (`apps/api/test/`) run the whole NestJS app against Postgres.
+- **Playwright tests** (`apps/e2e/`) cover sign-in, route guards, the ticket list, ticket page and replies, and creating, editing and deleting users, against production builds (see below).
+- **CI** (`.github/workflows/ci.yml`) runs format, lint, typecheck, unit tests, coverage, build, the API e2e tests, the Playwright tests, and builds and smoke-tests both Docker images. Every job must pass before a pull request can merge into `main`.
 
 ## End-to-end tests (Playwright)
 
@@ -134,6 +219,21 @@ Each run:
 3. Serves the built web app with `vite preview` on http://localhost:5174, proxying `/api` to that API.
 
 Test settings and the seeded credentials are in `apps/e2e/env.ts`. Override them with `E2E_DATABASE_URL`, `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` and `E2E_SEED_USER_PASSWORD`.
+
+## Docker
+
+A multi-stage [`Dockerfile`](Dockerfile) builds two production images:
+
+```bash
+docker build --target api -t helpdesk-api .   # Node: the API, including its background jobs (port 3000)
+docker build --target web -t helpdesk-web .   # nginx: the static web app, proxying /api to API_UPSTREAM (port 80)
+```
+
+- **The API image** needs the production environment variables above, with `NODE_ENV=production` already set.
+- **The web image** serves the security headers in `apps/web/security-headers.conf`, including the Content-Security-Policy, and forwards `/api` to `API_UPSTREAM` (default `http://api:3000`).
+- **Migrations:** the images don't run them yet. Apply them before starting a new version with `pnpm --filter @helpdesk/api db:deploy` against the production database, then run `pnpm db:seed` once with your own admin values.
+
+The app isn't deployed anywhere yet (plan phase 9).
 
 ## Notes
 
