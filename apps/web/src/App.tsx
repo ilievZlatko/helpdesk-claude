@@ -6,6 +6,7 @@ import {
   RequireGuest,
   RequireRole,
 } from '@/modules/routes/route-guards';
+import { GlobalSearch } from '@/modules/search/global-search';
 import { AccountPage } from '@/pages/account.page';
 import { HomePage } from '@/pages/home.page';
 import { LoginPage } from '@/pages/login.page';
@@ -21,7 +22,7 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
       </Route>
       <Route element={<RequireAuth />}>
-        <Route element={<AppLayout />}>
+        <Route element={<AppLayout search={<GlobalSearch />} />}>
           <Route index element={<HomePage />} />
           <Route path="tickets" element={<TicketsPage />} />
           <Route path="tickets/:ticketId" element={<TicketDetailsPage />} />
