@@ -5,6 +5,7 @@ import { TicketStatus, inboundEmailResponseSchema } from '@helpdesk/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { CLASSIFY_TICKET_QUEUE } from './../src/jobs/queues.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 
 // Credentials set in vitest.config.e2e.ts.
@@ -41,6 +42,14 @@ describe('Inbound email webhook (e2e)', () => {
   }
 
   const id = (name: string) => `<${name}-${run}@uni.edu>`;
+
+  /** How many classification jobs pg-boss holds for the ticket. */
+  async function classificationJobs(ticketId: string): Promise<number> {
+    const [row] = await prisma.$queryRaw<{ count: bigint }[]>`
+      SELECT count(*) FROM pgboss.job
+      WHERE name = ${CLASSIFY_TICKET_QUEUE} AND data->>'ticketId' = ${ticketId}`;
+    return Number(row!.count);
+  }
 
   function post(body: unknown) {
     return request(app.getHttpServer())
@@ -111,6 +120,8 @@ describe('Inbound email webhook (e2e)', () => {
       textBody: 'Hello, I cannot log in.',
       sentAt: new Date('2026-11-30T10:00:00.000Z'),
     });
+    // Classified in the background: the webhook only queued it.
+    expect(await classificationJobs(ticketId!)).toBe(1);
   });
 
   it('stores a redelivered email once', async () => {
@@ -157,6 +168,8 @@ describe('Inbound email webhook (e2e)', () => {
       id('thread'),
       id('thread-reply'),
     ]);
+    // A reply doesn't queue the ticket again.
+    expect(await classificationJobs(ticketId!)).toBe(1);
   });
 
   it("doesn't add a reply from someone else to the ticket", async () => {

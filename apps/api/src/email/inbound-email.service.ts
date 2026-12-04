@@ -9,6 +9,8 @@ import {
   type InboundEmailResponse,
 } from '@helpdesk/shared';
 import { Prisma } from '../generated/prisma/client.js';
+import { JobsService } from '../jobs/jobs.service.js';
+import { CLASSIFY_TICKET_QUEUE } from '../jobs/queues.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { InboundEmail } from './inbound-email.js';
 
@@ -28,7 +30,10 @@ function isUniqueViolation(error: unknown): boolean {
 export class InboundEmailService {
   private readonly logger = new Logger(InboundEmailService.name);
 
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(JobsService) private readonly jobs: JobsService,
+  ) {}
 
   /**
    * Stores an inbound email and reports what happened. Safe to call again
@@ -40,6 +45,9 @@ export class InboundEmailService {
    * - Anything else opens a new ticket, including replies to a closed ticket
    *   (closed is final) and replies from someone other than the requester
    *   (so a forged References header can't add to another student's ticket).
+   *
+   * A new ticket is queued for AI classification, which runs in the
+   * background: the webhook doesn't wait for it.
    */
   async receive(email: InboundEmail): Promise<InboundEmailResponse> {
     if (email.isAutomated) {
@@ -50,8 +58,9 @@ export class InboundEmailService {
     const duplicate = await this.findStored(email.messageId);
     if (duplicate) return duplicate;
 
+    let result: InboundEmailResponse;
     try {
-      return await this.store(email);
+      result = await this.store(email);
     } catch (error) {
       // The same email delivered twice at once: the other request stored it.
       if (isUniqueViolation(error)) {
@@ -59,6 +68,29 @@ export class InboundEmailService {
         if (stored) return stored;
       }
       throw error;
+    }
+
+    if (result.outcome === InboundEmailOutcome.Created && result.ticketId) {
+      await this.enqueueClassification(result.ticketId);
+    }
+    return result;
+  }
+
+  /**
+   * Queues the new ticket for classification. The ticket is already saved,
+   * so a failure here only leaves it unclassified (agents can still set the
+   * category); it doesn't fail the webhook, whose redelivery would be a
+   * duplicate anyway.
+   */
+  private async enqueueClassification(ticketId: string): Promise<void> {
+    try {
+      await this.jobs.send(CLASSIFY_TICKET_QUEUE, { ticketId });
+    } catch (error) {
+      this.logger.error(
+        `Could not queue ticket ${ticketId} for classification: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
     }
   }
 

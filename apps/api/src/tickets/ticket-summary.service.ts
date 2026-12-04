@@ -15,6 +15,7 @@ import {
 } from '@helpdesk/shared';
 import { z } from 'zod';
 import { FAST_MODEL } from '../ai/ai-options.js';
+import { cutText, promptData } from '../ai/prompt-text.js';
 import type { Env } from '../config/env.js';
 import { TicketsService } from './tickets.service.js';
 
@@ -44,12 +45,7 @@ export const SUMMARY_MESSAGES_MAX = 30;
 
 /** `text` with no tags of the prompt's own, so it can't close one. */
 function data(text: string): string {
-  return text.replace(/<(\/?)(ticket|thread|message)\b/gi, '‹$1$2');
-}
-
-/** `text` cut to `max` characters, saying so. */
-function cut(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max)}\n[…cut]`;
+  return promptData(text, ['ticket', 'thread', 'message']);
 }
 
 /**
@@ -69,7 +65,7 @@ export function summaryPrompt(ticket: TicketDetail): string {
       message.senderType === MessageSenderType.Customer ? 'student' : 'agent';
     const name = message.author?.name ?? message.fromName ?? message.fromEmail;
     const body = message.textBody?.trim()
-      ? cut(message.textBody.trim(), SUMMARY_MESSAGE_MAX)
+      ? cutText(message.textBody.trim(), SUMMARY_MESSAGE_MAX)
       : '(no text)';
     const attachments = message.attachments.length
       ? `\nAttachments: ${message.attachments.map((file) => file.name).join(', ')}`

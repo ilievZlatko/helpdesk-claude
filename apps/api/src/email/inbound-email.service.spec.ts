@@ -3,7 +3,10 @@ import {
   TICKET_SUBJECT_MAX,
   TicketStatus,
 } from '@helpdesk/shared';
+import { Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import type { JobsService } from '../jobs/jobs.service.js';
+import { CLASSIFY_TICKET_QUEUE } from '../jobs/queues.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { InboundEmail } from './inbound-email.js';
 import { InboundEmailService } from './inbound-email.service.js';
@@ -34,16 +37,21 @@ describe('InboundEmailService', () => {
     message: { findFirst: vi.fn(), create: vi.fn() },
     ticket: { create: vi.fn(), update: vi.fn() },
   };
-  const service = new InboundEmailService({
-    message: { findUnique },
-    $transaction: (fn: (client: typeof tx) => unknown) => fn(tx),
-  } as unknown as PrismaService);
+  const send = vi.fn();
+  const service = new InboundEmailService(
+    {
+      message: { findUnique },
+      $transaction: (fn: (client: typeof tx) => unknown) => fn(tx),
+    } as unknown as PrismaService,
+    { send } as unknown as JobsService,
+  );
 
   beforeEach(() => {
     vi.resetAllMocks();
     findUnique.mockResolvedValue(null);
     tx.message.findFirst.mockResolvedValue(null);
     tx.ticket.create.mockResolvedValue({ id: 't_new' });
+    send.mockResolvedValue('job_1');
   });
 
   it('ignores automated email without storing it', async () => {
@@ -192,5 +200,50 @@ describe('InboundEmailService', () => {
   it('rethrows a unique violation it cannot explain', async () => {
     tx.ticket.create.mockRejectedValue(uniqueViolation);
     await expect(service.receive(email)).rejects.toBe(uniqueViolation);
+  });
+
+  describe('classification', () => {
+    it('queues a new ticket for classification', async () => {
+      await service.receive(email);
+
+      expect(send).toHaveBeenCalledExactlyOnceWith(CLASSIFY_TICKET_QUEUE, {
+        ticketId: 't_new',
+      });
+    });
+
+    it('does not queue a reply added to a ticket', async () => {
+      tx.message.findFirst.mockResolvedValue({
+        ticket: { id: 't_1', status: TicketStatus.Open },
+      });
+
+      await service.receive(email);
+
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('does not queue a duplicate or an ignored email', async () => {
+      findUnique.mockResolvedValue({ ticketId: 't_1' });
+      await service.receive(email);
+      findUnique.mockResolvedValue(null);
+      await service.receive({ ...email, isAutomated: true });
+
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('still reports the ticket when it cannot be queued', async () => {
+      const logError = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
+      send.mockRejectedValue(new Error('connection lost'));
+
+      await expect(service.receive(email)).resolves.toEqual({
+        outcome: InboundEmailOutcome.Created,
+        ticketId: 't_new',
+      });
+      expect(logError).toHaveBeenCalledWith(
+        'Could not queue ticket t_new for classification: connection lost',
+      );
+      logError.mockRestore();
+    });
   });
 });

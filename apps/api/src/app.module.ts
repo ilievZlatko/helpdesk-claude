@@ -9,6 +9,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
 import { EmailModule } from './email/email.module.js';
 import { isJsonOutsideInboundWebhook } from './email/inbound-body-parser.js';
 import { HealthModule } from './health/health.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PrismaService } from './prisma/prisma.service.js';
 import { TicketsModule } from './tickets/tickets.module.js';
@@ -46,6 +47,8 @@ import { UsersModule } from './users/users.module.js';
       useFactory: (config: ConfigService<Env, true>) =>
         aiOptions(config.get('ANTHROPIC_API_KEY', { infer: true })),
     }),
+    // Background jobs (pg-boss in Postgres), injected as JobsService.
+    JobsModule,
     HealthModule,
     UsersModule,
     EmailModule,
