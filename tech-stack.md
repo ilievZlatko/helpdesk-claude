@@ -17,7 +17,7 @@ TypeScript end to end, organized as a monorepo so the API and UI can share types
 | Authentication             | better-auth (email/password, database sessions; see below)                           |
 | Background jobs            | pg-boss (Postgres-backed queue)                                                      |
 | Email (inbound + outbound) | Postmark (or SendGrid / Mailgun)                                                     |
-| AI                         | Claude API via `@anthropic-ai/sdk`, model `claude-opus-5-5`                          |
+| AI                         | Claude via `@nestjs/ai` (Vercel AI SDK + `@ai-sdk/anthropic`); Opus 5.5, Haiku 5.5   |
 | Testing                    | Vitest (unit / API), Playwright (end-to-end)                                         |
 | Linting / formatting       | oxlint, Prettier                                                                     |
 | Language                   | TypeScript 6.0.x (pinned until NestJS tooling supports TypeScript 7)                 |
@@ -93,7 +93,8 @@ Email → webhook → create ticket (status: open) → enqueue job
                        Save to ticket → agent reviews / sends
 ```
 
-- **Model:** `claude-opus-5-5`.
+- **Library:** `@nestjs/ai` (`AiModule` in `app.module.ts`, options in `src/ai/ai-options.ts`), which runs on the Vercel AI SDK with the `@ai-sdk/anthropic` provider. Services inject `AiService` and call models by name; it adds timeouts, retries, fallback models, and per-call token usage and cost (logged by `onUsage`). Tests use `FakeModel` from `@nestjs/ai/testing`. The key is `ANTHROPIC_API_KEY` (optional: AI endpoints answer 503 without it).
+- **Models:** `claude-opus-5-5` for classification, summaries and drafts. `claude-haiku-5-5` (the `editing` model, $0.10 / $0.50 per million tokens), with thinking off and low effort, for light text editing: the reply form's **Polish** button (`POST /api/tickets/:id/replies/polish`), which rewrites the agent's draft into a polite, professional, signed email like a senior support lead would. It sends the draft, the student's name, the ticket subject and the signature (agent + `SUPPORT_NAME`), never the student's email body, and is told to add no facts or promises.
 - **One call per ticket** returns category, summary, and draft reply together. This uses structured outputs (`output_config.format`) with a JSON schema; `category` is an enum of `general_question | technical_question | refund_request`.
 - **Knowledge base:** to start, the whole knowledge base goes in the system prompt with **prompt caching**, so no vector database is needed. If it grows too large for that, move to retrieval with pgvector.
 - **No Batch API:** it adds latency, and fast responses are the point of the system.

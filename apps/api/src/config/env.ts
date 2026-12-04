@@ -62,6 +62,9 @@ export const envSchema = z
     // DEV_SUPPORT_EMAIL.
     SUPPORT_EMAIL: z.email().optional(),
     SUPPORT_NAME: z.string().trim().min(1).default('Support'),
+    // Claude API key for AI features (polishing replies). Optional: while it
+    // is unset, AI endpoints answer 503 and the rest of the app works.
+    ANTHROPIC_API_KEY: z.string().trim().min(1).optional(),
     // Only used by the seed script (prisma/seed.ts) and the e2e setup.
     // The admin account the seed guarantees (required to seed).
     ADMIN_EMAIL: z.email().optional(),

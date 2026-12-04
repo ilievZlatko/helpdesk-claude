@@ -8,11 +8,13 @@ import {
   ticketAssigneesResponseSchema,
   ticketDetailSchema,
   ticketListResponseSchema,
+  ticketReplyPolishResponseSchema,
   type TicketAssignee,
   type TicketDetail,
   type TicketListQuery,
   type TicketListResponse,
   type TicketReplyInput,
+  type TicketReplyPolishInput,
   type TicketUpdateInput,
 } from '@helpdesk/shared';
 import { getJson, patchJson, postJson } from '@/lib/api';
@@ -153,5 +155,31 @@ export function useReplyToTicket(id: string) {
     },
     onError: () =>
       queryClient.invalidateQueries({ queryKey: ticketQueryKey(id) }),
+  });
+}
+
+/**
+ * `POST /api/tickets/:id/replies/polish`: the draft rewritten by AI into a
+ * polite, professional email signed by the signed-in agent; nothing is saved.
+ * Rejects with `HttpError` 400 for a blank or too long draft, 404 for an
+ * unknown ticket, 502 when the AI fails and 503 when it isn't set up.
+ */
+export async function polishReply(
+  id: string,
+  input: TicketReplyPolishInput,
+): Promise<string> {
+  return (
+    await postJson(
+      `/api/tickets/${encodeURIComponent(id)}/replies/polish`,
+      input,
+      ticketReplyPolishResponseSchema,
+    )
+  ).body;
+}
+
+/** Improves a draft reply to ticket `id` with AI. */
+export function usePolishReply(id: string) {
+  return useMutation({
+    mutationFn: (input: TicketReplyPolishInput) => polishReply(id, input),
   });
 }

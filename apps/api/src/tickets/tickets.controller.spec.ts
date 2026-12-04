@@ -7,11 +7,14 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Auth } from '../auth/auth.js';
 import { TicketsController } from './tickets.controller.js';
+import type { ReplyPolishService } from './reply-polish.service.js';
 import type { TicketRepliesService } from './ticket-replies.service.js';
 import type { TicketsService } from './tickets.service.js';
 
 /** For the tests that don't reply. */
 const noReplies = {} as TicketRepliesService;
+/** For the tests that don't polish. */
+const noPolish = {} as ReplyPolishService;
 
 describe('TicketsController', () => {
   it("lists tickets for the signed-in user's query", async () => {
@@ -22,6 +25,7 @@ describe('TicketsController', () => {
         list,
       } as unknown as TicketsService,
       noReplies,
+      noPolish,
     );
     const query = ticketListQuerySchema.parse({ assignee: 'me' });
 
@@ -40,6 +44,7 @@ describe('TicketsController', () => {
         assignees,
       } as unknown as TicketsService,
       noReplies,
+      noPolish,
     );
     await expect(controller.assignees()).resolves.toEqual({
       assignees: [{ id: 'u_1', name: 'Maya' }],
@@ -69,6 +74,7 @@ describe('TicketsController', () => {
         findOne,
       } as unknown as TicketsService,
       noReplies,
+      noPolish,
     );
     await expect(controller.findOne('t_1')).resolves.toEqual(ticket);
     expect(findOne).toHaveBeenCalledWith('t_1');
@@ -80,6 +86,7 @@ describe('TicketsController', () => {
         findOne: vi.fn().mockResolvedValue(null),
       } as unknown as TicketsService,
       noReplies,
+      noPolish,
     );
     await expect(controller.findOne('nope')).rejects.toThrow(NotFoundException);
   });
@@ -107,6 +114,7 @@ describe('TicketsController', () => {
         update,
       } as unknown as TicketsService,
       noReplies,
+      noPolish,
     );
     await expect(
       controller.update('t_1', { assigneeId: 'u_1' }),
@@ -120,6 +128,7 @@ describe('TicketsController', () => {
     const controller = new TicketsController(
       {} as TicketsService,
       { reply } as unknown as TicketRepliesService,
+      noPolish,
     );
     // The response is checked against the schema: pass one through as is.
     const parse = vi
@@ -133,5 +142,23 @@ describe('TicketsController', () => {
     ).resolves.toBe(ticket);
     expect(reply).toHaveBeenCalledWith('t_1', 'Thanks!', 'u_me');
     parse.mockRestore();
+  });
+
+  it('returns the polished draft', async () => {
+    const polish = vi.fn().mockResolvedValue('Hello, thanks for writing.');
+    const controller = new TicketsController({} as TicketsService, noReplies, {
+      polish,
+    } as unknown as ReplyPolishService);
+
+    await expect(
+      controller.polishReply('t_1', { body: 'hello thx for writing' }, {
+        user: { id: 'u_me', name: 'Maya Chen' },
+      } as UserSession<Auth>),
+    ).resolves.toEqual({ body: 'Hello, thanks for writing.' });
+    expect(polish).toHaveBeenCalledWith(
+      't_1',
+      'hello thx for writing',
+      'Maya Chen',
+    );
   });
 });

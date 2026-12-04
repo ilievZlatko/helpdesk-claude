@@ -1,6 +1,7 @@
 import {
   TICKET_REPLY_MAX,
   canChangeStatus,
+  ticketReplyPolishResponseSchema,
   ticketReplySchema,
   ticketDetailSchema,
   ticketIdSchema,
@@ -159,4 +160,21 @@ describe('ticketReplySchema', () => {
   it('rejects a missing body', () => {
     expect(ticketReplySchema.safeParse({}).success).toBe(false);
   });
+});
+
+describe('ticketReplyPolishResponseSchema', () => {
+  it('accepts an improved draft', () => {
+    expect(ticketReplyPolishResponseSchema.parse({ body: 'Hi!' })).toEqual({
+      body: 'Hi!',
+    });
+  });
+
+  it.each([{ body: '' }, { body: 'x'.repeat(TICKET_REPLY_MAX + 1) }])(
+    'rejects an empty or too long draft %#',
+    (input) => {
+      expect(ticketReplyPolishResponseSchema.safeParse(input).success).toBe(
+        false,
+      );
+    },
+  );
 });

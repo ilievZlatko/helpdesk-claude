@@ -131,3 +131,20 @@ export const ticketReplySchema = z.object({
 
 export type TicketReplyFormValues = z.input<typeof ticketReplySchema>;
 export type TicketReplyInput = z.infer<typeof ticketReplySchema>;
+
+/**
+ * Body of `POST /api/tickets/:id/replies/polish`: a draft reply for the AI to
+ * improve (same rules as a reply). Answers with `ticketReplyPolishResponseSchema`.
+ */
+export const ticketReplyPolishSchema = ticketReplySchema;
+
+export type TicketReplyPolishInput = z.infer<typeof ticketReplyPolishSchema>;
+
+/** Response of `POST /api/tickets/:id/replies/polish`: the improved draft. */
+export const ticketReplyPolishResponseSchema = z.object({
+  body: z.string().min(1).max(TICKET_REPLY_MAX),
+});
+
+export type TicketReplyPolishResponse = z.infer<
+  typeof ticketReplyPolishResponseSchema
+>;
