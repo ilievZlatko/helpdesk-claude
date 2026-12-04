@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import { useApiDocs } from './api-docs.js';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.js';
 import { useSecurityHeaders } from './security-headers.js';
@@ -13,6 +14,11 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);
+  // Swagger UI at /api/docs. Never in production: its routes skip the
+  // guards, so they would describe the API to anyone.
+  if (config.get('NODE_ENV', { infer: true }) !== 'production') {
+    useApiDocs(app);
+  }
   await app.listen(config.get('PORT', { infer: true }));
 }
 await bootstrap();

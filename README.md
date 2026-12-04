@@ -52,7 +52,7 @@ The API and the web app are separate apps in one pnpm + Turborepo workspace. The
 
 ```
 apps/
-  api/        NestJS 12 backend (ESM, Prisma 7, better-auth, pg-boss): http://localhost:3000/api
+  api/        NestJS 12 backend (ESM, Prisma 7, better-auth, pg-boss): http://localhost:3000/api (docs: /api/docs)
   web/        React 19 + Vite 8 + Tailwind 4 + shadcn/ui + TanStack Query: http://localhost:5173
   e2e/        Playwright end-to-end tests (run against both apps)
 packages/
@@ -118,6 +118,14 @@ The API reads `apps/api/.env` and validates it on startup (`apps/api/src/config/
 - **Ticket history** for the dashboard: about 180 more tickets spread over the past 90 days (`apps/api/prisma/seed-ticket-history.ts`), generated from a fixed random seed with realistic weekday and working-hour patterns, reply and resolution times by priority, and replies from the dev agents. Each run produces the same tickets (dated relative to the seed run).
 - **Production is checked at startup** (`apps/api/src/config/env.ts`): with `NODE_ENV=production` the API and the seed refuse to run if `SEED_USER_PASSWORD` is set, if `ADMIN_EMAIL` is an `@example.com` address, if `ADMIN_PASSWORD` is a published default or shorter than 16 characters, if neither `CLIENT_IP_HEADER` nor `TRUSTED_PROXIES` is set, if the inbound email webhook credentials (`INBOUND_EMAIL_WEBHOOK_USER`, and `INBOUND_EMAIL_WEBHOOK_PASSWORD` of 24+ characters) are missing, or if `SUPPORT_EMAIL` (the address replies come from) is missing or an `@example.com` address. An `https` `BETTER_AUTH_URL` requires `NODE_ENV=production`.
 - **Existing users keep their password:** seeding never resets it. To change it, update the variable, delete the user, and seed again.
+
+## API documentation
+
+Swagger UI documents every route of the API at **http://localhost:3000/api/docs** (also through the web dev server: http://localhost:5173/api/docs). The OpenAPI document itself is at `/api/docs-json`, for client generators or Postman.
+
+- **Schemas come from the code:** request bodies, path and query parameters, and success responses are generated from the same shared Zod schemas (`@helpdesk/shared`) that validate them, so they can't drift. Summaries and error responses come from `@nestjs/swagger` decorators on each controller.
+- **Try it out:** sign in to the web app in the same browser first. The session cookie is then sent with each request. better-auth's own routes (`/api/auth/*`, e.g. `POST /api/auth/sign-in/email`) aren't listed.
+- **Not in production:** the docs routes skip the auth guards, so the API only serves them when `NODE_ENV` isn't `production`. They have their own Content-Security-Policy (`apps/api/src/security-headers.ts`); every other route keeps the strict JSON-only one.
 
 ## Inbound email
 

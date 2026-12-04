@@ -12,6 +12,18 @@ import {
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
 import {
+  ApiBadGatewayResponse,
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import {
   ticketAssigneesResponseSchema,
   ticketDetailSchema,
   ticketIdSchema,
@@ -33,6 +45,7 @@ import {
   type TicketUpdateInput,
 } from '@helpdesk/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
+import { SESSION_AUTH } from '../api-docs.js';
 import type { Auth } from '../auth/auth.js';
 import { ReplyPolishService } from './reply-polish.service.js';
 import { TicketRepliesService } from './ticket-replies.service.js';
@@ -40,6 +53,8 @@ import { TicketSummaryService } from './ticket-summary.service.js';
 import { TicketsService } from './tickets.service.js';
 
 @Controller('tickets')
+@ApiCookieAuth(SESSION_AUTH)
+@ApiUnauthorizedResponse({ description: 'Not signed in.' })
 export class TicketsController {
   constructor(
     @Inject(TicketsService) private readonly tickets: TicketsService,
@@ -58,6 +73,17 @@ export class TicketsController {
    */
   @Post(':id/summary')
   @HttpCode(200)
+  @ApiOperation({
+    summary: 'Summarize a ticket with AI',
+    description:
+      'A fresh summary of the ticket and its thread (overview, key points, next step), made by Claude Haiku 5.5. Nothing is saved.',
+  })
+  @ApiOkResponse({ standardSchema: ticketSummarySchema })
+  @ApiNotFoundResponse({ description: 'No such ticket.' })
+  @ApiBadGatewayResponse({
+    description: 'The model failed or answered unusably.',
+  })
+  @ApiServiceUnavailableResponse({ description: 'AI is not configured.' })
   async summarize(
     @Param('id', {
       schema: ticketIdSchema,
@@ -76,6 +102,18 @@ export class TicketsController {
    */
   @Post(':id/replies/polish')
   @HttpCode(200)
+  @ApiOperation({
+    summary: 'Polish a draft reply with AI',
+    description:
+      'Rewrites the draft into a polite, professional email signed by the signed-in user. Nothing is saved or sent.',
+  })
+  @ApiOkResponse({ standardSchema: ticketReplyPolishResponseSchema })
+  @ApiBadRequestResponse({ description: 'A blank or too long draft.' })
+  @ApiNotFoundResponse({ description: 'No such ticket.' })
+  @ApiBadGatewayResponse({
+    description: 'The model failed or answered unusably.',
+  })
+  @ApiServiceUnavailableResponse({ description: 'AI is not configured.' })
   async polishReply(
     @Param('id', {
       schema: ticketIdSchema,
@@ -99,6 +137,11 @@ export class TicketsController {
    * signed-in user: the assignee filter and, later, the assign control.
    */
   @Get('assignees')
+  @ApiOperation({
+    summary: 'List possible assignees',
+    description: 'Everyone a ticket can be assigned to: active users, by name.',
+  })
+  @ApiOkResponse({ standardSchema: ticketAssigneesResponseSchema })
   async assignees(): Promise<TicketAssigneesResponse> {
     return ticketAssigneesResponseSchema.parse({
       assignees: await this.tickets.assignees(),
@@ -111,6 +154,13 @@ export class TicketsController {
    * (`ticketListQuerySchema`); 400 for an invalid value.
    */
   @Get()
+  @ApiOperation({
+    summary: 'List tickets',
+    description:
+      'A page of tickets, newest first by default, filtered, searched and sorted by the query parameters.',
+  })
+  @ApiOkResponse({ standardSchema: ticketListResponseSchema })
+  @ApiBadRequestResponse({ description: 'An invalid query parameter.' })
   async list(
     @Query({
       schema: ticketListQuerySchema,
@@ -129,6 +179,12 @@ export class TicketsController {
    * any signed-in user. 404 if there's no such ticket.
    */
   @Get(':id')
+  @ApiOperation({
+    summary: 'Get a ticket',
+    description: 'The ticket with its email thread, oldest first.',
+  })
+  @ApiOkResponse({ standardSchema: ticketDetailSchema })
+  @ApiNotFoundResponse({ description: 'No such ticket.' })
   async findOne(
     @Param('id', {
       schema: ticketIdSchema,
@@ -148,6 +204,20 @@ export class TicketsController {
    * ticket, 409 for a status change that isn't allowed (closed is final).
    */
   @Patch(':id')
+  @ApiOperation({
+    summary: 'Update a ticket',
+    description:
+      'Changes the assignee, status and/or category. Status changes follow the allowed transitions: open → resolved → closed, open → closed, resolved → open; closed is final.',
+  })
+  @ApiOkResponse({
+    description: 'The updated ticket.',
+    standardSchema: ticketDetailSchema,
+  })
+  @ApiBadRequestResponse({
+    description: "An invalid body, or a user who can't be assigned.",
+  })
+  @ApiNotFoundResponse({ description: 'No such ticket.' })
+  @ApiConflictResponse({ description: "A status change that isn't allowed." })
   async update(
     @Param('id', {
       schema: ticketIdSchema,
@@ -171,6 +241,18 @@ export class TicketsController {
    */
   @Post(':id/replies')
   @HttpCode(201)
+  @ApiOperation({
+    summary: 'Reply to a ticket',
+    description:
+      "Adds the signed-in user's reply to the thread, as `pending` (email sending isn't built yet). Replying to an unassigned ticket assigns it to the replier.",
+  })
+  @ApiCreatedResponse({
+    description: 'The updated ticket.',
+    standardSchema: ticketDetailSchema,
+  })
+  @ApiBadRequestResponse({ description: 'A blank or too long reply.' })
+  @ApiNotFoundResponse({ description: 'No such ticket.' })
+  @ApiConflictResponse({ description: 'The ticket is closed.' })
   async reply(
     @Param('id', {
       schema: ticketIdSchema,
