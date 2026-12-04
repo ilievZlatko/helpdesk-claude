@@ -16,6 +16,7 @@ const ticket: TicketDetail = { ...detailFixture, requesterName: 'Marcus' };
 
 const replyBox = () => screen.getByRole('textbox', { name: 'Reply to Marcus' });
 const sendButton = () => screen.getByRole('button', { name: 'Send reply' });
+const polishButton = () => screen.getByRole('button', { name: 'Polish' });
 
 describe('ReplyForm', () => {
   it('sends the reply, shows the updated ticket and clears the box', async () => {
@@ -103,5 +104,87 @@ describe('ReplyForm', () => {
         'This ticket is closed, so it can no longer get replies.',
       ),
     ).toBeInTheDocument();
+  });
+
+  describe('Polish', () => {
+    it('replaces the draft with the polished one, which can be undone', async () => {
+      const post = mockApiPost().mockResolvedValue(
+        apiResponse({ body: 'Hi Marcus, please reset your password.' }),
+      );
+      renderWithQuery(<ReplyForm ticket={ticket} />);
+
+      await userEvent.type(replyBox(), 'hi marcus pls reset ur pasword');
+      await userEvent.click(polishButton());
+
+      expect(post).toHaveBeenCalledWith('/api/tickets/t_1/replies/polish', {
+        body: 'hi marcus pls reset ur pasword',
+      });
+      await waitFor(() =>
+        expect(replyBox()).toHaveValue(
+          'Hi Marcus, please reset your password.',
+        ),
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('Reply polished.');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(replyBox()).toHaveValue('hi marcus pls reset ur pasword');
+      expect(
+        screen.queryByRole('button', { name: 'Undo' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('stops offering Undo once the polished draft is edited', async () => {
+      mockApiPost().mockResolvedValue(apiResponse({ body: 'Hello.' }));
+      renderWithQuery(<ReplyForm ticket={ticket} />);
+
+      await userEvent.type(replyBox(), 'hello');
+      await userEvent.click(polishButton());
+      await screen.findByRole('button', { name: 'Undo' });
+      await userEvent.type(replyBox(), ' Bye.');
+
+      expect(
+        screen.queryByRole('button', { name: 'Undo' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('is off while the draft is blank', async () => {
+      renderWithQuery(<ReplyForm ticket={ticket} />);
+      expect(polishButton()).toBeDisabled();
+
+      await userEvent.type(replyBox(), '   ');
+      expect(polishButton()).toBeDisabled();
+    });
+
+    it('turns the controls off while it polishes', async () => {
+      mockApiPost().mockReturnValue(new Promise(() => {}));
+      renderWithQuery(<ReplyForm ticket={ticket} />);
+
+      await userEvent.type(replyBox(), 'Hello');
+      await userEvent.click(polishButton());
+
+      expect(
+        await screen.findByRole('button', { name: 'Polishing…' }),
+      ).toBeDisabled();
+      expect(sendButton()).toBeDisabled();
+      expect(replyBox()).toBeDisabled();
+    });
+
+    it.each([
+      [apiErrorResponse(503), 'Polishing is not set up on this server.'],
+      [apiErrorResponse(502), 'Could not polish the reply. Try again.'],
+      [apiNetworkError(), 'Could not polish the reply. Try again.'],
+    ])(
+      'explains a failure and keeps the draft (%s)',
+      async (error, message) => {
+        mockApiPost().mockRejectedValue(error);
+        renderWithQuery(<ReplyForm ticket={ticket} />);
+
+        await userEvent.type(replyBox(), 'Hello');
+        await userEvent.click(polishButton());
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(message);
+        expect(replyBox()).toHaveValue('Hello');
+      },
+    );
   });
 });

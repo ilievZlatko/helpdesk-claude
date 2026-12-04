@@ -1,6 +1,8 @@
+import { AiModule } from '@nestjs/ai';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { aiOptions } from './ai/ai-options.js';
 import { createAuth } from './auth/auth.js';
 import { validateEnv, type Env } from './config/env.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
@@ -36,6 +38,13 @@ import { UsersModule } from './users/users.module.js';
         // (EmailModule); everything else keeps the default 100 KB.
         bodyParser: { json: { type: isJsonOutsideInboundWebhook } },
       }),
+    }),
+    // Language models (Claude), injected as AiService (src/ai/ai-options.ts).
+    AiModule.forRootAsync({
+      isGlobal: true,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        aiOptions(config.get('ANTHROPIC_API_KEY', { infer: true })),
     }),
     HealthModule,
     UsersModule,

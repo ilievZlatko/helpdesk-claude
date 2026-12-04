@@ -17,6 +17,8 @@ import {
   ticketIdSchema,
   ticketListQuerySchema,
   ticketListResponseSchema,
+  ticketReplyPolishResponseSchema,
+  ticketReplyPolishSchema,
   ticketReplySchema,
   ticketUpdateSchema,
   type TicketAssigneesResponse,
@@ -24,10 +26,13 @@ import {
   type TicketListQuery,
   type TicketListResponse,
   type TicketReplyInput,
+  type TicketReplyPolishInput,
+  type TicketReplyPolishResponse,
   type TicketUpdateInput,
 } from '@helpdesk/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import type { Auth } from '../auth/auth.js';
+import { ReplyPolishService } from './reply-polish.service.js';
 import { TicketRepliesService } from './ticket-replies.service.js';
 import { TicketsService } from './tickets.service.js';
 
@@ -37,7 +42,35 @@ export class TicketsController {
     @Inject(TicketsService) private readonly tickets: TicketsService,
     @Inject(TicketRepliesService)
     private readonly replies: TicketRepliesService,
+    @Inject(ReplyPolishService)
+    private readonly polisher: ReplyPolishService,
   ) {}
+
+  /**
+   * Rewrites a draft reply to the ticket with AI into a polite, professional
+   * email signed by the signed-in user, and returns it; nothing is saved.
+   * 400 for a blank or too long draft, 404 for an unknown ticket, 502 when
+   * the model fails, 503 when AI isn't configured.
+   */
+  @Post(':id/replies/polish')
+  @HttpCode(200)
+  async polishReply(
+    @Param('id', {
+      schema: ticketIdSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    id: string,
+    @Body({
+      schema: ticketReplyPolishSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    { body }: TicketReplyPolishInput,
+    @Session() session: UserSession<Auth>,
+  ): Promise<TicketReplyPolishResponse> {
+    return ticketReplyPolishResponseSchema.parse({
+      body: await this.polisher.polish(id, body, session.user.name),
+    });
+  }
 
   /**
    * Everyone a ticket can be assigned to (active users, by name), for any

@@ -24,14 +24,18 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.113",
     "@helpdesk/shared": "workspace:*",
+    "@nestjs/ai": "^0.0.2",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.0.0",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
+    "@nestjs/resilience": "^0.0.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@thallesp/nestjs-better-auth": "^2.8.0",
+    "ai": "^7.0.188",
     "better-auth": "catalog:",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
