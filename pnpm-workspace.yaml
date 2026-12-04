@@ -19,6 +19,9 @@ catalog:
 
 # Dependencies allowed to run install scripts (pnpm 11 blocks unreviewed ones).
 allowBuilds:
+  # Not needed: its postinstall only reports the install to scarf.sh (usage
+  # analytics for swagger-ui-dist, used by @nestjs/swagger).
+  '@scarf/scarf': false
   # Downloads the Prisma schema engine used by `prisma migrate`.
   '@prisma/engines': true
   # Not needed: its postinstall only verifies or downloads the platform binary,
