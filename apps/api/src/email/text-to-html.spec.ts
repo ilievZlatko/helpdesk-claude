@@ -11,5 +11,8 @@ describe('textToHtml', () => {
     expect(textToHtml('<script>alert("x")</script> & co')).toBe(
       '<p>&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; co</p>',
     );
+    expect(textToHtml("<a href='javascript:x'>")).toBe(
+      '<p>&lt;a href=&#39;javascript:x&#39;&gt;</p>',
+    );
   });
 });

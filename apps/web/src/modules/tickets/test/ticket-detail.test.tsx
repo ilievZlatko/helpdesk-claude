@@ -118,6 +118,23 @@ describe('TicketDetailView', () => {
     expect(reply).toHaveTextContent('Not sent yet');
   });
 
+  it('shows HTML from an email as plain text, never as markup', async () => {
+    const payload = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
+    const [email] = ticket.messages;
+    mockApiGet().mockResolvedValue(
+      apiResponse({
+        ...ticket,
+        subject: payload,
+        requesterName: payload,
+        messages: [{ ...email, fromName: payload, textBody: payload }],
+      }),
+    );
+    const { container } = renderDetail();
+    await screen.findByRole('heading', { level: 1, name: payload });
+    expect(screen.getByRole('article')).toHaveTextContent(payload);
+    expect(container.querySelector('img, script')).toBeNull();
+  });
+
   it('flags a reply that could not be delivered', async () => {
     const [email, reply] = ticket.messages;
     mockApiGet().mockResolvedValue(

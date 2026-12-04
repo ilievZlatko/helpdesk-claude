@@ -45,5 +45,6 @@ FROM nginx:1-alpine AS web
 # Where nginx forwards /api (the API container's address).
 ENV API_UPSTREAM=http://api:3000
 COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY apps/web/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
