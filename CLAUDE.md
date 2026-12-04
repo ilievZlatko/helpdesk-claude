@@ -84,6 +84,12 @@ Before calling a task done, run `pnpm lint && pnpm typecheck && pnpm test:covera
   - **When:** rely mostly on unit tests; write e2e tests only when necessary, never for what unit tests can easily cover (sorting/filter logic, URL state, rendering states, component interactions against a mocked API). Use the agent for a short happy path of a new or changed user-facing flow (sign-in, user management, tickets, replies, settings), role guards across UI and API, a flow from `implementation-plan.md` (e.g. 9.8), and when a Playwright test fails or flakes, locally or in CI's `e2e` job.
   - **What to tell it:** the flow or page to cover; which roles can and can't use it; the expected outcome and the failure cases that matter; the files or branch that changed. For a failing test, include the test name and the error or CI log.
   - **Afterwards:** it writes only under `apps/e2e/` and doesn't commit, so review its changes and include them in your own commit. If its report lists app changes it needs (e.g. a control without an accessible name) or app bugs it found, make those changes in the app and then run it again. Relay its results to the user, including failures. Check off plan tasks only after the user agrees.
+- **XSS / security headers:** email content (subjects, names, bodies) is untrusted.
+  - Render it as React text, which escapes it. Never render an email's `htmlBody` or other HTML from users, and don't use `dangerouslySetInnerHTML`. Lint enforces `react/no-danger` and `react/jsx-no-script-url`; shadcn's `chart.tsx` is the only exception, and it only writes static theme CSS. If email HTML ever has to be shown, sanitize it (DOMPurify) and put it in a sandboxed `<iframe>`, and ask first.
+  - HTML the API builds for outgoing email escapes the text (`textToHtml`).
+  - The web app's Content-Security-Policy and other headers live in `apps/web/security-headers.conf`. nginx includes it in production, and `vite preview` reads it, so the Playwright run checks it. The dev server doesn't send them: hot reload needs inline scripts.
+  - The policy allows scripts only from the app's own origin: no inline `<script>`, no `eval`. Put scripts in files (e.g. `public/theme-init.js`). Adding an outside origin (images, fonts, APIs) means updating the policy.
+  - The API sets its own headers with helmet (`src/security-headers.ts`, called in `main.ts`).
 - **Formatting:** Prettier with single quotes and trailing commas. Run `pnpm format` before finishing.
 
 ## Design language (web)

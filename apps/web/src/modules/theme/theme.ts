@@ -4,7 +4,7 @@ export const themes = ['light', 'dark', 'system'] as const;
 export type Theme = (typeof themes)[number];
 
 /**
- * localStorage key for the chosen theme. The inline script in index.html
+ * localStorage key for the chosen theme. The script public/theme-init.js
  * reads the same key to apply the theme before React loads (no light flash),
  * so keep them in sync.
  */

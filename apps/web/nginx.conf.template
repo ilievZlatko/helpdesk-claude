@@ -4,6 +4,7 @@ server {
     server_name _;
     root /usr/share/nginx/html;
 
+    # The API sends its own security headers (apps/api/src/security-headers.ts).
     # Same-origin API calls, so better-auth's session cookie works as in dev.
     location /api/ {
         proxy_pass ${API_UPSTREAM};
@@ -17,12 +18,14 @@ server {
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri =404;
     }
 
     # SPA: unknown paths render index.html (React Router handles them).
     location / {
         add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri /index.html;
     }
 }
