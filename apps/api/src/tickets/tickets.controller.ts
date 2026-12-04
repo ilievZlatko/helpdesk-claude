@@ -20,6 +20,7 @@ import {
   ticketReplyPolishResponseSchema,
   ticketReplyPolishSchema,
   ticketReplySchema,
+  ticketSummarySchema,
   ticketUpdateSchema,
   type TicketAssigneesResponse,
   type TicketDetail,
@@ -28,12 +29,14 @@ import {
   type TicketReplyInput,
   type TicketReplyPolishInput,
   type TicketReplyPolishResponse,
+  type TicketSummary,
   type TicketUpdateInput,
 } from '@helpdesk/shared';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import type { Auth } from '../auth/auth.js';
 import { ReplyPolishService } from './reply-polish.service.js';
 import { TicketRepliesService } from './ticket-replies.service.js';
+import { TicketSummaryService } from './ticket-summary.service.js';
 import { TicketsService } from './tickets.service.js';
 
 @Controller('tickets')
@@ -44,7 +47,26 @@ export class TicketsController {
     private readonly replies: TicketRepliesService,
     @Inject(ReplyPolishService)
     private readonly polisher: ReplyPolishService,
+    @Inject(TicketSummaryService)
+    private readonly summaries: TicketSummaryService,
   ) {}
+
+  /**
+   * A fresh AI summary of the ticket and its thread (overview, key points,
+   * next step), for any signed-in user; nothing is saved. 404 for an unknown
+   * ticket, 502 when the model fails, 503 when AI isn't configured.
+   */
+  @Post(':id/summary')
+  @HttpCode(200)
+  async summarize(
+    @Param('id', {
+      schema: ticketIdSchema,
+      pipes: [StandardSchemaValidationPipe],
+    })
+    id: string,
+  ): Promise<TicketSummary> {
+    return ticketSummarySchema.parse(await this.summaries.summarize(id));
+  }
 
   /**
    * Rewrites a draft reply to the ticket with AI into a polite, professional

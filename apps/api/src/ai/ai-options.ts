@@ -3,10 +3,10 @@ import type { AiModuleOptions, AiUsageEvent } from '@nestjs/ai';
 import { Logger } from '@nestjs/common';
 
 /**
- * The model for light text editing (polishing replies): Claude Haiku 5.5,
- * the cheapest current Claude model, which is plenty for rewording text.
+ * The model for quick, light tasks (polishing replies, summarizing tickets):
+ * Claude Haiku 5.5, the cheapest current Claude model, which does them well.
  */
-export const EDITING_MODEL = 'editing';
+export const FAST_MODEL = 'fast';
 
 /** Claude Haiku 5.5's prices, in US dollars per million tokens. */
 const HAIKU_PRICING = { input: 0.1, output: 0.5, cachedInput: 0.01 };
@@ -30,7 +30,7 @@ export function aiOptions(apiKey: string | undefined): AiModuleOptions {
   const anthropic = createAnthropic({ apiKey: apiKey ?? 'unset' });
   return {
     models: {
-      [EDITING_MODEL]: {
+      [FAST_MODEL]: {
         model: anthropic('claude-haiku-5-5'),
         pricing: HAIKU_PRICING,
       },

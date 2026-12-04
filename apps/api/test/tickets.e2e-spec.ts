@@ -357,6 +357,15 @@ describe('Tickets (e2e)', () => {
     });
   });
 
+  describe('POST /api/tickets/:id/summary', () => {
+    // Only a case that never reaches the model: a real key may be configured.
+    it('returns 401 without a session', async () => {
+      await request(app.getHttpServer())
+        .post('/api/tickets/00000000-0000-7000-8000-000000000000/summary')
+        .expect(401);
+    });
+  });
+
   describe('PATCH /api/tickets/:id', () => {
     /** A ticket outside the list fixtures, removed after the test. */
     async function withTicket(test: (id: string) => Promise<void>) {

@@ -1,4 +1,4 @@
-import { AiModule } from '@nestjs/ai';
+import { AiModule, AiService } from '@nestjs/ai';
 import { FakeModel, providerError, type FakeAnswer } from '@nestjs/ai/testing';
 import {
   BadGatewayException,
@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { TICKET_REPLY_MAX } from '@helpdesk/shared';
-import { EDITING_MODEL } from '../ai/ai-options.js';
+import { FAST_MODEL } from '../ai/ai-options.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   REPLY_POLISH_INSTRUCTIONS,
@@ -32,7 +32,7 @@ async function setup(
   const moduleRef = await Test.createTestingModule({
     imports: [
       AiModule.forRoot({
-        models: { [EDITING_MODEL]: model },
+        models: { [FAST_MODEL]: model },
         // No waiting between retries in tests.
         defaults: { retry: { attempts: 2, backoff: { delay: 0 } } },
       }),
@@ -49,7 +49,11 @@ async function setup(
       },
     ],
   }).compile();
-  return { model, polisher: moduleRef.get(ReplyPolishService) };
+  return {
+    model,
+    polisher: moduleRef.get(ReplyPolishService),
+    ai: moduleRef.get(AiService),
+  };
 }
 
 describe('ReplyPolishService', () => {
@@ -94,9 +98,12 @@ describe('ReplyPolishService', () => {
   });
 
   it('rethrows other errors', async () => {
-    const { polisher } = await setup([new TypeError('bug')]);
+    const { polisher, ai } = await setup(['unused']);
+    vi.spyOn(ai, 'generateText').mockRejectedValue(new TypeError('bug'));
 
-    await expect(polisher.polish('t_1', 'hello', 'Maya')).rejects.toThrow();
+    await expect(polisher.polish('t_1', 'hello', 'Maya')).rejects.toThrow(
+      TypeError,
+    );
   });
 
   it.each<[string, FakeAnswer]>([

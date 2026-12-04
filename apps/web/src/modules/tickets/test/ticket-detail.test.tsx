@@ -116,6 +116,10 @@ describe('TicketDetailView', () => {
     // The student's email has no delivery flag; the unsent reply does.
     expect(email).not.toHaveTextContent('Not sent yet');
     expect(reply).toHaveTextContent('Not sent yet');
+    // Below the thread: Summarize.
+    expect(
+      screen.getByRole('button', { name: 'Summarize' }),
+    ).toBeInTheDocument();
   });
 
   it('shows HTML from an email as plain text, never as markup', async () => {
@@ -163,6 +167,10 @@ describe('TicketDetailView', () => {
     );
     renderDetail();
     expect(await screen.findByText('No messages yet.')).toBeInTheDocument();
+    // Nothing to summarize.
+    expect(
+      screen.queryByRole('button', { name: 'Summarize' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Unassigned')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1 }).parentElement,

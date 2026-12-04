@@ -1,19 +1,19 @@
 import { Logger } from '@nestjs/common';
 import type { AiModelDefinition, AiUsageEvent } from '@nestjs/ai';
-import { aiOptions, EDITING_MODEL, logAiUsage } from './ai-options.js';
+import { aiOptions, FAST_MODEL, logAiUsage } from './ai-options.js';
 
 describe('aiOptions', () => {
-  it('registers Claude Haiku 5.5 as the editing model, with its pricing', () => {
+  it('registers Claude Haiku 5.5 as the fast model, with its pricing', () => {
     const options = aiOptions('sk-test');
-    const editing = options.models?.[EDITING_MODEL] as AiModelDefinition;
+    const fast = options.models?.[FAST_MODEL] as AiModelDefinition;
 
-    expect(editing.model).toMatchObject({ modelId: 'claude-haiku-5-5' });
-    expect(editing.pricing).toMatchObject({ input: 0.1, output: 0.5 });
+    expect(fast.model).toMatchObject({ modelId: 'claude-haiku-5-5' });
+    expect(fast.pricing).toMatchObject({ input: 0.1, output: 0.5 });
     expect(options.onUsage).toBe(logAiUsage);
   });
 
   it('still builds without an API key', () => {
-    expect(aiOptions(undefined).models).toHaveProperty(EDITING_MODEL);
+    expect(aiOptions(undefined).models).toHaveProperty(FAST_MODEL);
   });
 });
 

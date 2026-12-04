@@ -25,6 +25,7 @@ import { AssigneePicker } from './components/assignee-picker';
 import { CategorySelect } from './components/category-select';
 import { ReplyForm } from './components/reply-form';
 import { StatusSelect } from './components/status-select';
+import { TicketSummaryPanel } from './components/ticket-summary';
 import { formatDateTime, formatRelativeTime } from './relative-time';
 import {
   TicketCategoryBadge,
@@ -43,8 +44,8 @@ type TicketDetailViewProps = {
 
 /**
  * A ticket's page: its subject as the title, the email thread (oldest
- * first; the first email describes the problem) and, beside it, the ticket's
- * details and controls. Handles loading, a missing ticket and a failed
+ * first; the first email describes the problem), an AI summary on demand and
+ * the reply form below it, and, beside it, the ticket's details and controls. Handles loading, a missing ticket and a failed
  * request.
  */
 export function TicketDetailView({
@@ -167,6 +168,10 @@ function TicketContent({ ticket, currentUserId }: TicketContentProps) {
                   </li>
                 ))}
               </ol>
+            )}
+            {ticket.messages.length > 0 && (
+              // Keyed: another ticket starts without this one's summary.
+              <TicketSummaryPanel key={ticket.id} ticketId={ticket.id} />
             )}
             <ReplyForm ticket={ticket} />
           </section>
